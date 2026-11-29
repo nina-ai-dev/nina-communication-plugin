@@ -10,9 +10,5 @@ binding:                        # its Go part, linked by the deployment's binary
   go: binding/                  # package binding: registers "communication" (Wire: her WhatsApp channel; Integrations: the link step)
   code: nina-live whatsapp/     # the WhatsApp client (whatsmeow) stays a package of nina-live; the binding wires it
 setup: [whatsapp]               # her guided setup's step: link her as a device (the QR on her screen)
-web: web/cards.json             # her Settings' WhatsApp card (the linked device, the groups on her screen)
-config:                         # her Plugins card's settings for it (nina-live app/pluginconfig.go); the store's path stays core
-  - {key: answer, label: "Where she answers", kind: text, default: "self", help: "self: only your own chat with yourself; named: also a group or chat that names her; none: she only reads"}
-  - {key: keep, label: "Chats she keeps", kind: text, help: "the chats she reads and keeps, comma separated (self is your own)"}
-  - {key: names, label: "Names she answers to", kind: text, help: "in a group, the names that call her, comma separated"}
-  - {key: show, label: "Groups on her screen", kind: text, help: "the groups her WhatsApp card shows, comma separated"}
+web: web/cards.json             # her Settings' WhatsApp card, as it is: the linked device, the groups on her screen, unlink (the user,
+                                # 2026-11-29: the plugin reuses the WhatsApp card; no fields of its own)
