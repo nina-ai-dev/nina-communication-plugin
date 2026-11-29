@@ -2,7 +2,25 @@
  "plugin": "communication",
  "title": "Communication",
  "modules": [],
- "pages": [],
+ "pages": [
+  {
+   "path": "communication",
+   "title": "Communication",
+   "icon": "mdi:whatsapp",
+   "cards": [
+    [
+     "nina-chat-card",
+     {
+      "all": true,
+      "copy": true,
+      "lines": 30,
+      "title": "Communication",
+      "height": "584px"
+     }
+    ]
+   ]
+  }
+ ],
  "home": [],
  "settings": [
   [
@@ -14,6 +32,6 @@
   ]
  ],
  "tools": {
-  "whatsapp_read": null
+  "whatsapp_read": "communication"
  }
 }
