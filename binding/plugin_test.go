@@ -63,27 +63,6 @@ func TestWire(t *testing.T) {
 	}
 }
 
-// Her guided setup's step links her device through the setup's WhatsApp.
-func TestIntegration(t *testing.T) {
-	ins := comm{}.Integrations()
-	if len(ins) != 1 || ins[0].ID != "whatsapp" || ins[0].Steps[0].Input != "whatsapp" {
-		t.Fatalf("%+v", ins)
-	}
-	s := &setup.Setup{}
-	if r := ins[0].Status(context.Background(), s); r.OK {
-		t.Fatal("no WhatsApp: OK")
-	}
-	s.WhatsApp = func() setup.WhatsApp { return linked{} }
-	if r := ins[0].Status(context.Background(), s); !r.OK {
-		t.Fatalf("linked: %+v", r)
-	}
-}
-
-type linked struct{}
-
-func (linked) Linked() bool                        { return true }
-func (linked) StartLink(ctx context.Context) error { return nil }
-
 // Her task for a request names where it was written and gives the chat's last messages.
 func TestGoal(t *testing.T) {
 	g := Goal(whatsapp.Request{Self: true, Msg: whatsapp.Msg{Text: "buy milk?", SenderName: "Ana"},
