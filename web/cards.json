@@ -1,0 +1,6 @@
+{"plugin": "communication", "title": "Communication",
+ "modules": [],
+ "pages": [],
+ "home": [],
+ "settings": [["nina-whatsapp-card", {}]],
+ "tools": {"whatsapp_read": null}}
