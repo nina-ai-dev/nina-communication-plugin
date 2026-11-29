@@ -1,6 +1,19 @@
-{"plugin": "communication", "title": "Communication",
+{
+ "plugin": "communication",
+ "title": "Communication",
  "modules": [],
  "pages": [],
  "home": [],
- "settings": [["nina-whatsapp-card", {}]],
- "tools": {"whatsapp_read": null}}
+ "settings": [
+  [
+   "nina-whatsapp-card",
+   {
+    "title": "Communication",
+    "subtitle": "her own chat on your WhatsApp number: the linked device, the groups on her screen"
+   }
+  ]
+ ],
+ "tools": {
+  "whatsapp_read": null
+ }
+}
