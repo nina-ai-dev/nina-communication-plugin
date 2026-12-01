@@ -1,0 +1,8 @@
+nina-communication-plugin: Nina's WhatsApp plugin
+Copyright 2026 ibnHatab
+
+Licensed under the GNU General Public License, version 3 (see LICENSE), because it is built on go.mau.fi/libsignal
+(GPL-3.0). It also uses go.mau.fi/whatsmeow and go.mau.fi/util (both MPL-2.0).
+
+It imports nina-live, which is under the Anti-Capitalist Software License. Building them together for your own use is
+up to you. Do not distribute a built program that contains both: the two licences do not allow it.
