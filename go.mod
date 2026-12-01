@@ -2,7 +2,7 @@ module github.com/nina-ai-dev/nina-communication-plugin
 
 go 1.26.0
 
-require github.com/nina-ai-dev/nina-live v0.0.0-20261129192322-beb5880d745f
+require github.com/nina-ai-dev/nina-live v0.4.0-rc2
 
 require (
 	filippo.io/edwards25519 v1.2.0 // indirect
@@ -13,8 +13,8 @@ require (
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/mattn/go-colorable v0.1.14 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
-	github.com/metis-lang-dev/metis-agent/go v0.0.0-20261129124621-95bd00985c07 // indirect
-	github.com/metis-lang-dev/metis-worlds/libs/semantic-world/go v0.0.0-20261128025148-f1091e48d589 // indirect
+	github.com/metis-lang-dev/metis-agent/go v0.0.0-20261201182616-3f6a0e875f5e // indirect
+	github.com/metis-lang-dev/metis-worlds/libs/semantic-world/go v0.0.0-20261201164721-bae4d8ed38d1 // indirect
 	github.com/ncruces/go-strftime v1.1.0 // indirect
 	github.com/petermattis/goid v0.0.0-20261109124353-7cfa343ad0ab // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
