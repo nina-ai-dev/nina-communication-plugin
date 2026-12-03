@@ -16,99 +16,22 @@ package binding
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
 
+	"github.com/nina-ai-dev/nina-communication-plugin/comm"
 	"github.com/nina-ai-dev/nina-live/plugin"
 	"github.com/nina-ai-dev/nina-live/whatsapp"
 )
 
-func init() { plugin.Register(comm{}) }
+func init() { plugin.Register(commPlugin{}) }
 
-type comm struct{}
+type commPlugin struct{}
 
-func (comm) Name() string { return "communication" }
-
-// Config is the plugin's config, read from its map.
-type Config struct {
-	Enabled bool
-	Store   string
-	Answer  string
-	Keep    []string
-	Names   []string
-	Show    []string
-	MinGap  time.Duration
-	PerHour int
-}
-
-// ReadConfig is the plugin's config from its map (a missing value: its default; enabled unless false).
-func ReadConfig(m map[string]any) (Config, error) {
-	c := Config{Enabled: true, Store: "~/.local/share/nina/whatsapp.db", Answer: "self"}
-	if v, ok := m["enabled"].(bool); ok {
-		c.Enabled = v
-	}
-	if v, _ := m["store"].(string); v != "" {
-		c.Store = v
-	}
-	if v, _ := m["answer"].(string); v != "" {
-		switch v {
-		case "self", "named", "none":
-			c.Answer = v
-		default:
-			return c, fmt.Errorf("answer %q: self, named or none", v)
-		}
-	}
-	c.Keep, c.Names, c.Show = strs(m["keep"]), strs(m["names"]), strs(m["show"])
-	switch v := m["min_gap"].(type) {
-	case string:
-		d, err := time.ParseDuration(v)
-		if err != nil {
-			return c, fmt.Errorf("min_gap %q: %w", v, err)
-		}
-		c.MinGap = d
-	case int:
-		c.MinGap = time.Duration(v) * time.Second
-	case float64:
-		c.MinGap = time.Duration(v * float64(time.Second))
-	}
-	switch v := m["per_hour"].(type) {
-	case int:
-		c.PerHour = v
-	case float64:
-		c.PerHour = int(v)
-	}
-	return c, nil
-}
-
-// strs is a list of strings from YAML's or JSON's ([]any) or Go's ([]string); a string: comma separated (her
-// Plugins card's text fields: "self, Office").
-func strs(v any) []string {
-	switch l := v.(type) {
-	case []string:
-		return l
-	case string:
-		var out []string
-		for _, s := range strings.Split(l, ",") {
-			if s = strings.TrimSpace(s); s != "" {
-				out = append(out, s)
-			}
-		}
-		return out
-	case []any:
-		var out []string
-		for _, x := range l {
-			if s, ok := x.(string); ok && s != "" {
-				out = append(out, s)
-			}
-		}
-		return out
-	}
-	return nil
-}
+func (commPlugin) Name() string { return "communication" }
 
 // Wire opens her WhatsApp (linked or not: her screens link it) and gives her its channel and its read tool.
-func (comm) Wire(ctx context.Context, env plugin.Env, w *plugin.Wiring) error {
-	c, err := ReadConfig(env.Config)
+func (commPlugin) Wire(ctx context.Context, env plugin.Env, w *plugin.Wiring) error {
+	c, err := comm.ReadConfig(env.Config)
 	if err != nil {
 		return err
 	}
@@ -155,7 +78,7 @@ func (comm) Wire(ctx context.Context, env plugin.Env, w *plugin.Wiring) error {
 // methods) and her setup's (Linked, StartLink).
 type Channel struct {
 	*whatsapp.Client
-	c    Config
+	c    comm.Config
 	logf func(string, ...any)
 }
 

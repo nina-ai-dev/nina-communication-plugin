@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nina-ai-dev/nina-communication-plugin/comm"
 	"github.com/nina-ai-dev/nina-live/core"
 	"github.com/nina-ai-dev/nina-live/plugin"
 	"github.com/nina-ai-dev/nina-live/setup"
@@ -15,18 +16,18 @@ import (
 
 // Installed with no settings, she answers only in the person's own chat; the old section's values are read as given.
 func TestConfig(t *testing.T) {
-	c, err := ReadConfig(nil)
+	c, err := comm.ReadConfig(nil)
 	if err != nil || !c.Enabled || c.Answer != "self" || !strings.HasSuffix(c.Store, "whatsapp.db") {
 		t.Fatalf("defaults: %+v %v", c, err)
 	}
-	c, err = ReadConfig(map[string]any{"enabled": true, "answer": "named", "keep": []any{"self", "Office"}, "min_gap": "3s", "per_hour": 12.0, "show": "Office, Pero Theia ,"})
+	c, err = comm.ReadConfig(map[string]any{"enabled": true, "answer": "named", "keep": []any{"self", "Office"}, "min_gap": "3s", "per_hour": 12.0, "show": "Office, Pero Theia ,"})
 	if err != nil || c.Answer != "named" || len(c.Keep) != 2 || c.MinGap != 3*time.Second || c.PerHour != 12 || len(c.Show) != 2 || c.Show[1] != "Pero Theia" {
 		t.Fatalf("given: %+v %v", c, err)
 	}
-	if _, err := ReadConfig(map[string]any{"answer": "everyone"}); err == nil {
+	if _, err := comm.ReadConfig(map[string]any{"answer": "everyone"}); err == nil {
 		t.Fatal("a mode that is none of self, named, none: no error")
 	}
-	if c, _ := ReadConfig(map[string]any{"enabled": false}); c.Enabled {
+	if c, _ := comm.ReadConfig(map[string]any{"enabled": false}); c.Enabled {
 		t.Fatal("enabled: false, still on")
 	}
 }
@@ -65,7 +66,7 @@ func TestWire(t *testing.T) {
 
 // Her task for a request names where it was written and gives the chat's last messages.
 func TestGoal(t *testing.T) {
-	g := Goal(whatsapp.Request{Self: true, Msg: whatsapp.Msg{Text: "buy milk?", SenderName: "Ana"},
+	g := comm.Goal(whatsapp.Request{Self: true, Msg: whatsapp.Msg{Text: "buy milk?", SenderName: "Ana"},
 		Recent: []whatsapp.Msg{{SenderName: "Ana", Text: "hi", At: time.Now()}, {FromMe: true, Text: "hello", At: time.Now()}}})
 	for _, w := range []string{"Message yourself", `"buy milk?"`, "- Ana (", "- you (Nina) ("} {
 		if !strings.Contains(g, w) {

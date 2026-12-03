@@ -4,8 +4,12 @@
 # plugin should bring the WhatsApp configuration interface, but it should be installed first").
 name: communication
 kind: endpoints                 # knowledge | endpoints | full: a channel, no Metis domain of its own
-version: 0.1.0
+version: 0.2.0
 line: "her own chat on your WhatsApp number: messages to and from her, the groups she reads"
+process:                        # its own process (cmd/nina-communication; the user, 2026-12-03: a binary is a plugin, shipped
+  exec: nina-communication      # separately, kept in her plugin store; GPL-3.0 here, never linked into Nina's binary): her
+  mcp: true                     # WhatsApp (whatsapp_read for her tasks), her channel (her settings' card links it), her
+  channel: whatsapp             # answers asked of her (plugin_task). Its release: nina-communication-<os>-<arch>
 binding:                        # its Go part, linked by the deployment's binary (nina-ha-integration cmd/nina, nina-pocket nina/)
   go: binding/                  # package binding: registers "communication" (Wire: her WhatsApp channel; Integrations: the link step)
   code: nina-live whatsapp/     # the WhatsApp client (whatsmeow) stays a package of nina-live; the binding wires it
