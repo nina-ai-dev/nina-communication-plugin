@@ -7,7 +7,7 @@ import (
 
 	"github.com/nina-ai-dev/nina-communication-plugin/comm"
 	"github.com/nina-ai-dev/nina-live/tasks"
-	"github.com/nina-ai-dev/nina-live/whatsapp"
+	"github.com/nina-ai-dev/nina-communication-plugin/whatsapp"
 )
 
 // answer: a WhatsApp request to her task runner, as a quiet task (its result is the answer, no NOTE), with the

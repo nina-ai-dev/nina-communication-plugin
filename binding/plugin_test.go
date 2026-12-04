@@ -11,7 +11,7 @@ import (
 	"github.com/nina-ai-dev/nina-live/core"
 	"github.com/nina-ai-dev/nina-live/plugin"
 	"github.com/nina-ai-dev/nina-live/setup"
-	"github.com/nina-ai-dev/nina-live/whatsapp"
+	"github.com/nina-ai-dev/nina-communication-plugin/whatsapp"
 )
 
 // Installed with no settings, she answers only in the person's own chat; the old section's values are read as given.

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nina-ai-dev/nina-live/whatsapp"
+	"github.com/nina-ai-dev/nina-communication-plugin/whatsapp"
 )
 
 // Config is the plugin's config, read from its map.

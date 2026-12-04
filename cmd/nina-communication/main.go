@@ -34,7 +34,7 @@ import (
 	"time"
 
 	"github.com/nina-ai-dev/nina-communication-plugin/comm"
-	"github.com/nina-ai-dev/nina-live/whatsapp"
+	"github.com/nina-ai-dev/nina-communication-plugin/whatsapp"
 )
 
 func env(k, d string) string {

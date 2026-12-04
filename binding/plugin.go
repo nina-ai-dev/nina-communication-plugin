@@ -20,7 +20,7 @@ import (
 
 	"github.com/nina-ai-dev/nina-communication-plugin/comm"
 	"github.com/nina-ai-dev/nina-live/plugin"
-	"github.com/nina-ai-dev/nina-live/whatsapp"
+	"github.com/nina-ai-dev/nina-communication-plugin/whatsapp"
 )
 
 func init() { plugin.Register(commPlugin{}) }
