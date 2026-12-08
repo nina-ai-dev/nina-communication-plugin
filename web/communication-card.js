@@ -53,7 +53,7 @@ class NinaCommunicationCard extends Base {
     if (this.root) return;
     const el = this.frame("weather", 2, "mdi:whatsapp", "WhatsApp", "her chat on a WhatsApp number: a linked device of it");
     el.innerHTML = `
-      <div class="off">
+      <div class="unlinked">
         <div class="note">Nina becomes a linked device of a WhatsApp number (best a number of her own). Give the number
           with its country code: a code appears here, which you type on that number's phone.</div>
         <div class="row"><label>Number</label><input class="phone" type="tel" autocomplete="off" placeholder="+49 151 …"><button class="bycode">Link by code</button></div>
@@ -68,7 +68,7 @@ class NinaCommunicationCard extends Base {
         <div class="viaqr" hidden><img class="qr" alt="QR code"><div class="note">On the phone: WhatsApp → <b>Linked devices</b> → <b>Link a device</b>, and scan it.</div></div>
         <div class="row"><span class="note left"></span><button class="ghost cancel">Cancel</button></div>
       </div>
-      <div class="on" hidden>
+      <div class="linked" hidden>
         <div class="row"><label>Number</label><span class="number"></span></div>
         <div class="row"><button class="ghost connect" hidden>Connect</button><button class="ghost unlink">Unlink</button><span class="note">removes this device from the number and forgets its keys</span></div>
       </div>
@@ -180,7 +180,7 @@ class NinaCommunicationCard extends Base {
   wa(st) {
     const q = (x) => this.root.querySelector(x);
     const linking = !!st.linking;
-    q(".off").hidden = st.linked || linking; q(".linking").hidden = !linking; q(".on").hidden = !st.linked;
+    q(".unlinked").hidden = st.linked || linking; q(".linking").hidden = !linking; q(".linked").hidden = !st.linked;
     q(".sub").textContent = (SAYS[st.state] || st.state || "") + (st.error ? ": " + st.error : "") + (st.migrated ? " (the old plugin's device)" : "");
     q(".viacode").hidden = st.linking !== "code"; q(".viaqr").hidden = st.linking !== "qr";
     q(".code").textContent = st.code || "…";

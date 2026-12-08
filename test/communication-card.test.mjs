@@ -48,3 +48,16 @@ test("it waits for her cards' script by a card that stays (not the retired nina-
   const cards = JSON.parse(readFileSync(new URL("../web/cards.json", import.meta.url), "utf8"));
   assert.deepEqual(cards.settings, [["nina-communication-card", { settings: true }]]);
 });
+
+test("each class it looks up is its own markup's, never the frame's (Base's scene image is class \"on\")", () => {
+  // the maintainer's Pixel, 2026-12-09: q(".on") found the frame's scene <img class="on">, so its linked section
+  // (number, Unlink, groups) stayed hidden while connected
+  const mine = src.slice(src.indexOf("el.innerHTML = `"), src.indexOf("`;", src.indexOf("el.innerHTML = `")));
+  const looked = [...new Set([...src.matchAll(/q\("\.([a-z][\w-]*)"\)/g)].map((m) => m[1]))];
+  assert.ok(looked.length > 10, `its lookups: ${looked}`);
+  for (const c of looked) {
+    assert.notEqual(c, "on", "the frame's scene image"); assert.notEqual(c, "off");
+    if (c === "sub") continue; // the frame's subtitle, which it writes on purpose
+    assert.match(mine, new RegExp(`class="[^"]*\\b${c}\\b`), `.${c} is in its own markup`);
+  }
+});

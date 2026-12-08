@@ -4,7 +4,7 @@
 # she keeps, her answers, chat_read for her tasks, her screens) is Nina's channel layer (nina-live chat/).
 name: communication             # the same name as the process plugin it replaces (0.2.x): the same data folder
 kind: endpoints                 # a channel, no Metis domain of its own
-version: 0.3.5
+version: 0.3.6
 line: "her own chat on a WhatsApp number: people write to her and she answers, in the chats you approve"
 module:                         # a WASM module in Nina's own process, on her contract (nina-live wasmplug/ABI.md): her
   wasm: nina-communication.wasm # socket (Noise, the binary codec), Signal store, held keys, protobuf and chat_in; its
