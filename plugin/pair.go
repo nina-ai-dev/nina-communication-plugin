@@ -303,10 +303,13 @@ func (p *Plugin) onCodeNotification(n *Node) error {
 	}
 	p.link.adv = adv
 	p.H.KeyDel("pair")
+	p.log("link by code: the phone took the code; its finish sent")
 	p.query("md", "set", ServerJID, func(resp *Node, err string) {
 		if err != "" {
 			p.linkEnded("WhatsApp refused the link: " + err)
+			return
 		}
+		p.log("link by code: WhatsApp took its finish; waiting for the phone")
 	}, N("link_code_companion_reg", "jid", p.link.phone+"@"+SrvUser, "stage", "companion_finish").Add(
 		N("link_code_pairing_wrapped_key_bundle").Raw(bundle),
 		N("companion_identity_public").Raw(id[:32]),

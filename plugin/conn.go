@@ -364,6 +364,13 @@ func (p *Plugin) ack(n *Node) {
 
 // node dispatches what the server sent.
 func (p *Plugin) node(now time.Time, n *Node) {
+	if p.link.mode != "" && !p.linked() { // a link's steps, told (tags only: no number, no key)
+		k := ""
+		if len(n.Kids) > 0 {
+			k = " " + n.Kids[0].Tag
+		}
+		p.log("link by " + p.link.mode + ": WhatsApp sent " + n.Tag + "(" + n.Attr("type") + ")" + k)
+	}
 	switch n.Tag {
 	case "iq":
 		p.onIQ(now, n)
