@@ -836,3 +836,66 @@ func TestTheCardsStateIsAnEvent(t *testing.T) {
 		t.Errorf("its card not told its state: %v", n.tell)
 	}
 }
+
+// Its card's groups (the maintainer, 2026-12-09: one WhatsApp card on every Nina, the plugin's): before it is
+// connected none are read again; once logged in its groups are read and its card told (whatsapp_groups), with those
+// her settings show (null until she says); her settings' list (whatsapp_show, by name) shows and hides them on her
+// channel layer (chat_set show by chat), [] hides them all; "Read her groups again" reads them anew; a card opened
+// asks for its state and is told it.
+func TestItsGroupsOnHerScreen(t *testing.T) {
+	srv := fakewa.New(t)
+	srv.Mu.Lock()
+	srv.Devices[herLID.String()] = []uint16{0, uint16(herDev)}
+	srv.Groups[club.String()] = &fakewa.Group{JID: club, Subject: "Book club", Addressing: "lid", Members: []types.JID{herLID}}
+	srv.Mu.Unlock()
+	n := load(t, srv, t.TempDir(), nil)
+	if code, m := n.ui(t, "POST", "/ui/groups-refresh", `{}`); code != 400 || m["error"] == nil {
+		t.Errorf("its groups read again before it is connected: %d %v", code, m)
+	}
+	if code, m := n.ui(t, "POST", "/ui/groups", `{}`); code != 200 || len(m["groups"].([]any)) != 0 || m["show"] != nil || m["connected"] != false {
+		t.Errorf("its groups before a link: %d %v", code, m)
+	}
+	n.state(t)
+	if !n.has("plugin_event", `"kind":"whatsapp_state"`) {
+		t.Errorf("its card, opened, not told its state: %v", n.tell)
+	}
+	linkByCode(t, srv, n)
+	deadline := time.Now().Add(waitFor)
+	for !n.has("plugin_event", `"groups":["Book club"]`) {
+		if time.Now().After(deadline) {
+			t.Fatalf("its card never told its groups: %v", n.tell)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	_, m := n.ui(t, "POST", "/ui/groups", `{}`)
+	if g, _ := m["groups"].([]any); len(g) != 1 || g[0] != "Book club" || m["show"] != nil || m["connected"] != true {
+		t.Errorf("its groups: %v", m)
+	}
+	n.ui(t, "POST", "/whatsapp/show", `{"show":["book club"]}`)
+	if !n.has("chat_set", `"show":{"`+club.String()+`":true}`) || !n.has("plugin_event", `"show":["book club"]`) {
+		t.Errorf("her settings' group not shown: %v", n.tell)
+	}
+	if _, m := n.ui(t, "POST", "/whatsapp/shown", `{}`); len(m["show"].([]any)) != 1 {
+		t.Errorf("shown: %v", m)
+	}
+	n.ui(t, "POST", "/whatsapp/show", `{"show":[]}`)
+	if !n.has("chat_set", `"show":{"`+club.String()+`":false}`) || !n.has("plugin_event", `"show":[]`) {
+		t.Errorf("none shown: %v", n.tell)
+	}
+	srv.Mu.Lock()
+	srv.Groups["120300000000000002@g.us"] = &fakewa.Group{JID: types.NewJID("120300000000000002", types.GroupServer), Subject: "Allotment", Members: []types.JID{herLID}}
+	srv.Mu.Unlock()
+	if code, m := n.ui(t, "POST", "/ui/groups-refresh", `{}`); code != 200 {
+		t.Fatalf("read again: %d %v", code, m)
+	}
+	deadline = time.Now().Add(waitFor)
+	for !n.has("plugin_event", `"groups":["Allotment","Book club"]`) {
+		if time.Now().After(deadline) {
+			t.Fatalf("its groups read again never told: %v", n.tell)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if _, m := n.ui(t, "POST", "/whatsapp/info", `{}`); len(m["groups"].([]any)) != 2 {
+		t.Errorf("her settings' info: %v", m)
+	}
+}

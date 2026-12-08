@@ -21,9 +21,11 @@ No private key ever enters the module: its keys are Nina's, held by name.
 
 - `cmd/nina-communication`: the module's edge (her facilities as imports, its exports); `plugin/`: the protocol.
 - `cmd/nina-whatsapp-export`, `export/`: takes a 0.2.x process plugin's device over (below).
-- `web/`: its Settings card (`nina-communication-card`): the state, the linked number (masked), Link by code, Show
-  QR instead, Unlink, and her side of the channel (whom she answers, the chats she has seen, approved or not), which
-  is Nina's (`chat_state`, `chat_set`).
+- `web/`: its Settings card (`nina-communication-card`), her one WhatsApp card on every Nina (a desktop's and a
+  phone's): the state, the linked number (masked), Link by code, Show QR instead, Unlink, the groups it is in ticked
+  for her screen (her settings keep them: `whatsapp_show`), and her side of the channel (whom she answers, the chats
+  she has seen, approved or not), which is Nina's (`chat_state`, `chat_set`). `test/`: its card's tests
+  (`node --test test/*.test.mjs`).
 - `moduletest/`, `internal/fakewa`: the module as Nina loads it, against a fake WhatsApp server made of whatsmeow's
   own pieces and people with whatsmeow's Signal stores. No real server, no real number.
 
@@ -38,6 +40,8 @@ WhatsApp card:
 - **Show QR instead**: scan it on the phone under Linked devices → Link a device.
 
 Then approve the chats she may answer on the same card (a chat appears there, waiting, when someone first writes).
+The groups it is in are listed there too: tick those for her WhatsApp card on her screen and **Save** (her settings
+keep them); **Read her groups again** after she is added to a new group.
 **Unlink** removes her device from the number and forgets everything of it: its keys, its Signal store, its
 account. Linking again makes a new device.
 

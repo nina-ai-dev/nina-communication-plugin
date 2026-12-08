@@ -637,6 +637,7 @@ func (p *Plugin) loadGroups() {
 	p.query("w:g2", "get", "@"+SrvGroup, func(r *Node, err string) {
 		if err != "" || r == nil {
 			p.log("its groups not read: " + err)
+			p.groupsEvent("its groups not read: " + err)
 			return
 		}
 		for _, g := range r.Child("groups").Children("group") {

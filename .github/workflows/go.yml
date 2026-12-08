@@ -10,6 +10,8 @@ jobs:
           go-version-file: go.mod
       - name: test
         run: CGO_ENABLED=0 go vet ./... && CGO_ENABLED=0 go test ./...
+      - name: its card
+        run: node --test test/*.test.mjs
       - name: no frameworks in the module (ABI.md)
         run: |
           deps=$(GOOS=wasip1 GOARCH=wasm go list -deps ./cmd/nina-communication)

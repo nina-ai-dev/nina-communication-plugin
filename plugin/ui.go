@@ -1,12 +1,15 @@
 package plugin
 
 import (
+	"errors"
 	"strconv"
 	"strings"
 )
 
 // UI answers Nina's calls: her channel layer's (/chat/send, /chat/typing), her settings' (/whatsapp/…, as the process
-// plugin answered them) and its card's (/ui/…). Answers are JSON.
+// plugin answered them) and its card's (/ui/…). Answers are JSON. A card's call (her plugin_call) gets only whether it
+// failed back, not the answer (nina-live app/processes.go): what its card shows it hears as events — whatsapp_state
+// (its state), whatsapp_groups (its groups and those her settings show).
 func (p *Plugin) UI(method, path string, body []byte) (int, []byte) {
 	a := ParseJSON(body)
 	if a == nil {
@@ -29,6 +32,14 @@ func (p *Plugin) UI(method, path string, body []byte) (int, []byte) {
 		// linked" while connected, until the next change)
 		p.event()
 		return ok()
+	case "/ui/groups": // its card: the groups it is in, those on her screen
+		return 200, p.groupsEvent("")
+	case "/ui/groups-refresh": // its card's "Read her groups again"
+		if !p.loggedIn {
+			return failed(errors.New("not connected: its groups are read once it is"))
+		}
+		p.loadGroups()
+		return 200, []byte("{}")
 	case "/ui/link-code":
 		if err := p.Link("code", a.Get("phone").Str()); err != nil {
 			return failed(err)
@@ -57,12 +68,13 @@ func (p *Plugin) UI(method, path string, body []byte) (int, []byte) {
 			p.loadGroups()
 		}
 		return 200, []byte("{}")
-	case "/whatsapp/show":
-		var names []string
+	case "/whatsapp/show": // her settings' groups on her screen (whatsapp_show), by name; [] none
+		names := []string{}
 		for _, v := range a.Get("show").Vals {
 			names = append(names, v.Str())
 		}
 		p.setShow(names)
+		p.groupsEvent("")
 		return 200, []byte("{}")
 	case "/whatsapp/shown":
 		b := append(jkey([]byte{'{'}, "show"), '[')
@@ -94,21 +106,7 @@ func (p *Plugin) info() []byte {
 		b = jfield(b, "number", mask(p.me.User))
 		b = jfield(b, "name", p.set.PushName)
 	}
-	b = append(jkey(b, "groups"), '[')
-	var names []string
-	for _, g := range p.groups {
-		if g.name != "" {
-			names = append(names, g.name)
-		}
-	}
-	sortStrings(names)
-	for i, n := range names {
-		if i > 0 {
-			b = append(b, ',')
-		}
-		b = jstr(b, n)
-	}
-	b = append(b, ']')
+	b = jlist(jkey(b, "groups"), p.groupNames())
 	b = append(jkey(b, "keep"), '[')
 	for i, k := range p.set.Keep {
 		if i > 0 {
@@ -118,6 +116,53 @@ func (p *Plugin) info() []byte {
 	}
 	b = append(b, ']')
 	return append(b, '}')
+}
+
+// groupNames: the names of the groups it is in, sorted (a group without a name left out).
+func (p *Plugin) groupNames() []string {
+	var names []string
+	for _, g := range p.groups {
+		if g.name != "" {
+			names = append(names, g.name)
+		}
+	}
+	sortStrings(names)
+	return names
+}
+
+// jlist appends a list of strings.
+func jlist(b []byte, s []string) []byte {
+	b = append(b, '[')
+	for i, x := range s {
+		if i > 0 {
+			b = append(b, ',')
+		}
+		b = jstr(b, x)
+	}
+	return append(b, ']')
+}
+
+// groupsEvent tells its card its groups (plugin_event whatsapp_groups) and gives them: their names, those her settings
+// show (null: none said yet), whether it is connected (its groups are read only then), why they were not read.
+func (p *Plugin) groupsEvent(why string) []byte {
+	b := append([]byte(nil), '{')
+	b = jlist(jkey(b, "groups"), p.groupNames())
+	b = jkey(b, "show")
+	if p.showing == nil {
+		b = append(b, "null"...)
+	} else {
+		b = jlist(b, p.showing)
+	}
+	b = jbool(b, "connected", p.loggedIn)
+	if why != "" {
+		b = jfield(b, "error", why)
+	}
+	b = append(b, '}')
+	ev := append(append([]byte(`{"kind":"whatsapp_groups","data":`), b...), '}')
+	if err := p.H.Tell("plugin_event", ev); err != nil {
+		p.log("its card not told its groups: " + err.Error())
+	}
+	return b
 }
 
 func sortStrings(s []string) {
@@ -155,12 +200,15 @@ func (p *Plugin) setShow(names []string) {
 	}
 }
 
-// groupsRead: its groups known — the groups to show told, the old settings carried over once.
+// groupsRead: its groups known — the groups to show told, the old settings carried over once, its card told (and her
+// settings redrawn: its state's event, which carries their groups to her screens).
 func (p *Plugin) groupsRead() {
 	if p.showing != nil {
 		p.setShow(p.showing)
 	}
 	p.mapModes()
+	p.groupsEvent("")
+	p.event()
 }
 
 // mapModes carries the process plugin's settings (its config: answer, keep, names, show, min_gap, per_hour) onto
