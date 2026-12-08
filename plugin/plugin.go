@@ -73,7 +73,8 @@ type settings struct {
 
 // Plugin is its state: bounded (caches cleared past their size, buffers made once).
 type Plugin struct {
-	H Host
+	settling bool // linked, its first login and prekeys still to come: Nina kept running (settled)
+	H        Host
 
 	set settings
 	me  JID // its device (zero: not linked)

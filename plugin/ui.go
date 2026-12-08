@@ -271,6 +271,7 @@ func (p *Plugin) uploadPrekeys(initial bool) {
 			return
 		}
 		p.log("prekeys uploaded: " + strconv.Itoa(count))
+		p.settled()
 	}, N("registration").Raw(id[32:36]), N("type").Raw([]byte{5}), N("identity").Raw(id[:32]), list,
 		keyNode("skey", sg.Get("id").Int(), sg.Get("pub").Bytes(), sg.Get("sig").Bytes()))
 }

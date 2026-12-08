@@ -447,7 +447,9 @@ func (p *Plugin) onSuccess(now time.Time, n *Node) {
 		c, _ := strconv.Atoi(r.Child("count").Attr("value"))
 		if c < minPrekeys {
 			p.uploadPrekeys(c == 0)
+			return
 		}
+		p.settled()
 	}, N("count"))
 	p.query("passive", "set", ServerJID, nil, N("active"))
 	name := p.set.PushName

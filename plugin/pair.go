@@ -331,7 +331,7 @@ func (p *Plugin) onPairSuccess(now time.Time, n *Node) {
 		return
 	}
 	p.link = linking{}
-	p.H.KeepRunning("off")
+	p.settling = true // still kept running: its first login (on a phone the person is still in WhatsApp) and its prekeys
 	p.state, p.why = Connecting, ""
 	p.expect = true
 	p.log("linked as a device of the number ending " + last4(p.me.User))
@@ -508,5 +508,15 @@ func (p *Plugin) clearStore() {
 		for _, k := range keys {
 			p.H.KVDel(k)
 		}
+	}
+}
+
+// settled: a new link's first login done and its prekeys on the server: Nina no longer kept running for it (released
+// at the phone's pair-success, a phone's Nina was frozen 4 s later, the person still in WhatsApp, and its prekeys were
+// never uploaded: the maintainer's Pixel, 2026-12-08). Never settling, the hold ends by itself (15 minutes).
+func (p *Plugin) settled() {
+	if p.settling {
+		p.settling = false
+		p.H.KeepRunning("off")
 	}
 }
