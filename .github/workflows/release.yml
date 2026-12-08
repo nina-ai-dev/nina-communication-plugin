@@ -29,6 +29,7 @@ jobs:
           [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "plugin.yaml's version $v is not the tag $GITHUB_REF_NAME"; exit 1; }
           mkdir dist
           tinygo build -target=wasip1 -buildmode=c-shared -no-debug -opt=z -o dist/nina-communication.wasm ./cmd/nina-communication
+          NINA_TEST_WASM=$PWD/dist/nina-communication.wasm CGO_ENABLED=0 go test -count=1 ./moduletest/
           for t in linux/amd64 linux/arm64 linux/arm darwin/arm64; do
             CGO_ENABLED=0 GOOS=${t%/*} GOARCH=${t#*/} go build -trimpath -ldflags "-s -w" -o dist/nina-whatsapp-export-${t%/*}-${t#*/} ./cmd/nina-whatsapp-export
           done

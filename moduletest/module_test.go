@@ -58,8 +58,16 @@ var (
 
 var wasm []byte
 
-// TestMain builds the module with plain Go for wasip1, as Nina loads it.
+// TestMain builds the module with plain Go for wasip1, as Nina loads it (NINA_TEST_WASM: a module built already, as
+// CI's TinyGo build, which the release ships).
 func TestMain(m *testing.M) {
+	if f := os.Getenv("NINA_TEST_WASM"); f != "" {
+		var err error
+		if wasm, err = os.ReadFile(f); err != nil {
+			panic(err)
+		}
+		os.Exit(m.Run())
+	}
 	dir, err := os.MkdirTemp("", "ncp-wasm")
 	if err != nil {
 		panic(err)

@@ -28,3 +28,4 @@ jobs:
           mkdir -p "$RUNNER_TEMP/tinygo" && tar -xzf tinygo.tgz -C "$RUNNER_TEMP/tinygo" --strip-components=1 && rm tinygo.tgz
           "$RUNNER_TEMP/tinygo/bin/tinygo" build -target=wasip1 -buildmode=c-shared -no-debug -opt=z -o nina-communication.wasm ./cmd/nina-communication
           ls -l nina-communication.wasm
+          NINA_TEST_WASM=$PWD/nina-communication.wasm CGO_ENABLED=0 go test -count=1 ./moduletest/ # the module the release ships
