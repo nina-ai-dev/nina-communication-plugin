@@ -7,6 +7,9 @@ import "time"
 // (their capacity the most wanted); a result is its length.
 type Host interface {
 	Log(line string)
+	// KeepRunning: the app Nina runs in kept running while it waits on the person in another app (a link typed in
+	// WhatsApp on the same phone: Android freezes an app out of sight); "off" releases it. An older Nina refuses: ignored.
+	KeepRunning(why string)
 	Env(name string) string // its environment (Nina gives a module its NINA_PLUGIN_* settings)
 	Now() time.Time
 	ConfigGet(out []byte) (int, error)

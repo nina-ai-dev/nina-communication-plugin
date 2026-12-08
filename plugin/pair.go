@@ -63,6 +63,7 @@ func (p *Plugin) Link(mode, phone string) error {
 	}
 	p.stopped, p.backoff, p.due = false, 0, now
 	p.state, p.why = Linking, ""
+	p.H.KeepRunning("linking WhatsApp") // the person types the code, or scans, in WhatsApp: on the same phone, Nina out of sight
 	p.connect(now)
 	p.event()
 	return nil
@@ -90,6 +91,7 @@ func (p *Plugin) CancelLink() {
 func (p *Plugin) linkEnded(why string) {
 	mode := p.link.mode
 	p.link = linking{}
+	p.H.KeepRunning("off")
 	p.H.KeyDel("pair")
 	if !p.linked() {
 		if p.sock != 0 {
@@ -329,6 +331,7 @@ func (p *Plugin) onPairSuccess(now time.Time, n *Node) {
 		return
 	}
 	p.link = linking{}
+	p.H.KeepRunning("off")
 	p.state, p.why = Connecting, ""
 	p.expect = true
 	p.log("linked as a device of the number ending " + last4(p.me.User))

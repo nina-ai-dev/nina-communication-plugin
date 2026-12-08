@@ -150,6 +150,9 @@ func hostHMAC(keyP, keyN, inP, inN, outP uint32)
 //go:wasmimport nina hkdf_sha256
 func hostHKDF(saltP, saltN, ikmP, ikmN, infoP, infoN, outP, outCap uint32) int32
 
+//go:wasmimport nina host
+func hostHost(qP, qN, outP, outCap uint32) int32
+
 //go:wasmimport nina pbkdf2_sha256
 func hostPBKDF2(passP, passN, saltP, saltN, iter, outP, outCap uint32) int32
 
@@ -270,6 +273,13 @@ func result(n int32, buf []byte) (int, error) {
 func res(n int32) (int, error) { return result(n, why[:]) }
 
 func (host) Log(line string) { hostLog(sptr(line), sn(line)); runtime.KeepAlive(line) }
+
+func (host) KeepRunning(why string) {
+	q := "keep running " + why
+	var o [32]byte
+	hostHost(sptr(q), sn(q), ptr(o[:]), 32)
+	runtime.KeepAlive(q)
+}
 
 func (host) Env(name string) string { v, _ := syscall.Getenv(name); return v }
 
