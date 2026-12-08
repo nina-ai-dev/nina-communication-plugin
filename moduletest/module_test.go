@@ -820,3 +820,19 @@ func TestTheExportedStoreIsTheSameDevice(t *testing.T) {
 		t.Errorf("her message: %v", m)
 	}
 }
+
+// A card asking its state (/ui/state, as it does when opened) gets it as the event whatsapp_state: her panel's
+// plugin_call answers a card with her own state, not the module's (the maintainer's Pixel, 2026-12-09).
+func TestTheCardsStateIsAnEvent(t *testing.T) {
+	n := load(t, fakewa.New(t), t.TempDir(), nil)
+	n.mu.Lock()
+	n.tell = nil
+	n.mu.Unlock()
+	if n.has("plugin_event", `"whatsapp_state"`) {
+		t.Fatal("CONTROL: an event before the card asked")
+	}
+	n.ui(t, "POST", "/ui/state", `{}`)
+	if !n.has("plugin_event", `"whatsapp_state"`) || !n.has("plugin_event", `"linked":false`) {
+		t.Errorf("its card not told its state: %v", n.tell)
+	}
+}

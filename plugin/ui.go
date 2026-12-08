@@ -24,6 +24,10 @@ func (p *Plugin) UI(method, path string, body []byte) (int, []byte) {
 		p.Typing(a.Get("chat").Str()) // a typing sign is never worth a failure
 		return 200, []byte("{}")
 	case "/ui/state", "/ui/":
+		// its card's first state, as every later one: an event (her panel's plugin_call answers the card with her
+		// own state, not the module's: the maintainer's Pixel, 2026-12-09, a card opened after the link said "not
+		// linked" while connected, until the next change)
+		p.event()
 		return ok()
 	case "/ui/link-code":
 		if err := p.Link("code", a.Get("phone").Str()); err != nil {

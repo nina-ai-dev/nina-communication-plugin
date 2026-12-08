@@ -86,7 +86,7 @@ class NinaCommunicationCard extends Base {
       if (e.event === "whatsapp_state") this.wa(e.data || e);
       if (e.event === "chat_state") this.chats(e);
     });
-    call("/ui/state").then((r) => { if (r && r.error) this.root.querySelector(".sub").textContent = "the WhatsApp plugin is not running: " + r.error; else this.wa(r); });
+    call("/ui/state").then((r) => { if (r && r.error) this.root.querySelector(".sub").textContent = "the WhatsApp plugin is not running: " + r.error; else if (r && r.state) this.wa(r); }); // its state comes as the event whatsapp_state
     chatDo("chat_state");
   }
   wa(st) {
