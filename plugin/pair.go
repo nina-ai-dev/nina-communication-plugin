@@ -63,7 +63,8 @@ func (p *Plugin) Link(mode, phone string) error {
 	}
 	p.stopped, p.backoff, p.due = false, 0, now
 	p.state, p.why = Linking, ""
-	p.H.KeepRunning("linking WhatsApp") // the person types the code, or scans, in WhatsApp: on the same phone, Nina out of sight
+	p.H.KeepRunning("linking WhatsApp")
+	p.H.StayRunning(true) // asked while her screen is in front (Android starts no foreground service from behind) // the person types the code, or scans, in WhatsApp: on the same phone, Nina out of sight
 	p.connect(now)
 	p.event()
 	return nil
@@ -99,6 +100,7 @@ func (p *Plugin) linkEnded(why string) {
 			p.closed()
 		}
 		p.state, p.why = Unlinked, ""
+		p.H.StayRunning(false)
 		if why != "cancelled" {
 			p.why = "not linked (" + why + "): try again"
 		}
@@ -470,6 +472,7 @@ func (p *Plugin) Unlink() error {
 
 // forget drops everything of the device it was.
 func (p *Plugin) forget() {
+	p.H.StayRunning(false) // no longer linked: no longer kept online
 	if err := p.H.SignalReset(); err != nil {
 		p.log("its Signal store not reset: " + err.Error())
 	}

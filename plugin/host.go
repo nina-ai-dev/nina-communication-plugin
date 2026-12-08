@@ -10,6 +10,9 @@ type Host interface {
 	// KeepRunning: the app Nina runs in kept running while it waits on the person in another app (a link typed in
 	// WhatsApp on the same phone: Android freezes an app out of sight); "off" releases it. An older Nina refuses: ignored.
 	KeepRunning(why string)
+	// StayRunning: the app Nina runs in kept online, with no time limit, for as long as it is linked (on a phone a
+	// notification "Nina is online"; Android freezes an app out of sight). An older Nina refuses: ignored.
+	StayRunning(on bool)
 	Env(name string) string // its environment (Nina gives a module its NINA_PLUGIN_* settings)
 	Now() time.Time
 	ConfigGet(out []byte) (int, error)

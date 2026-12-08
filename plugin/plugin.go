@@ -164,6 +164,7 @@ func (p *Plugin) Start() error {
 	p.state = Unlinked
 	if p.linked() {
 		p.state = Connecting
+		p.H.StayRunning(true) // online while linked (released when it is forgotten: forget)
 	}
 	return nil
 }

@@ -281,6 +281,16 @@ func (host) KeepRunning(why string) {
 	runtime.KeepAlive(q)
 }
 
+func (host) StayRunning(on bool) {
+	q := "stay running WhatsApp"
+	if !on {
+		q = "stay running off"
+	}
+	var o [32]byte
+	hostHost(sptr(q), sn(q), ptr(o[:]), 32)
+	runtime.KeepAlive(q)
+}
+
 func (host) Env(name string) string { v, _ := syscall.Getenv(name); return v }
 
 func (host) Now() time.Time { return time.Now() }
