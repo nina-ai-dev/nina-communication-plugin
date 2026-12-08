@@ -1,37 +1,17 @@
 {
- "plugin": "communication",
- "title": "Communication",
- "modules": [],
- "pages": [
-  {
-   "path": "communication",
-   "title": "Communication",
-   "icon": "mdi:whatsapp",
-   "cards": [
-    [
-     "nina-chat-card",
-     {
-      "all": true,
-      "copy": true,
-      "lines": 30,
+  "plugin": "communication",
+  "title": "Communication",
+  "_doc": "The WhatsApp plugin's cards (nina-live docs/design/plugin-cards.md): its page shows her WhatsApp chats (nina-chat-card); its module web/communication-card.js defines nina-communication-card, on her Settings (settings: true): the state, the linked number (masked), Link by code (the phone number in, the 8-character code out), Show QR instead, Unlink, and her side of the channel (whom she answers, the chats she has seen, approved and on her screen), which is Nina's (nina-live chat/, docs/design/channels.md). It calls the module through her panel (plugin_call to /ui/...) and her channel layer by her actions chat_state and chat_set; it hears the plugin's whatsapp_state and chat_state events.",
+  "modules": ["communication-card.js"],
+  "pages": [
+    {
+      "path": "communication",
       "title": "Communication",
-      "height": "584px"
-     }
-    ]
-   ]
-  }
- ],
- "home": [],
- "settings": [
-  [
-   "nina-whatsapp-card",
-   {
-    "title": "Communication",
-    "subtitle": "her own chat on your WhatsApp number: the linked device, the groups on her screen"
-   }
-  ]
- ],
- "tools": {
-  "whatsapp_read": "communication"
- }
+      "icon": "mdi:whatsapp",
+      "cards": [["nina-chat-card", {"all": true, "copy": true, "lines": 30, "title": "Communication", "height": "584px"}]]
+    }
+  ],
+  "home": [],
+  "settings": [["nina-communication-card", {"settings": true}]],
+  "tools": {}
 }

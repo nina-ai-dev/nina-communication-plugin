@@ -1,354 +1,491 @@
-// nina-communication: the communication plugin as its own process (the user, 2026-12-03: "a binary is a plugin,
-// shipped separately and stored on the mounted volume"). Her WhatsApp, a linked device on the person's number, runs
-// here: whatsmeow and its libsignal (GPL-3.0) are in this binary, never in Nina's, and the boundary is HTTP both ways.
-// Nina starts it from her plugin store (plugin.yaml process:) and:
-//
-//   - takes its tool (whatsapp_read) as an MCP server (POST /mcp);
-//   - sees it as her WhatsApp channel (process.channel: whatsapp): her settings' card links it, shows its state and
-//     the groups on her screen through /whatsapp/{info,link,unlink,refresh,show,shown};
-//   - gets its events on her screens' stream (the QR while linking, a chat's messages: her Communication page) and
-//     her settings redrawn when its state changes by itself (her panel's plugin_event, plugin_changed);
-//   - answers a message to her as a quiet task of hers (plugin_task): the result comes back to POST /nina/answer and
-//     is sent.
-//
-// Its environment (Nina sets it): NINA_PLUGIN_LISTEN, NINA_URL, NINA_PLUGIN_DATA (whatsapp.db there unless its config
-// names a store), NINA_PLUGIN_TOKEN (on everything posted to her), NINA_PLUGIN_CONFIG (its settings, JSON: answer, keep,
-// names, show, min_gap, per_hour; comm.ReadConfig).
+//go:build wasip1
+
+// nina-communication: Nina's WhatsApp channel as a WASM module on her contract (nina-live wasmplug/ABI.md), loaded into
+// her own process (GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared, or TinyGo's -target=wasip1
+// -buildmode=c-shared). This file is the edge: her facilities (imports, module "nina") as the plugin's Host, and its
+// exports over buffers made once. The plugin itself is package plugin.
 package main
 
 import (
-	"bytes"
-	"context"
-	"crypto/rand"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
-	"fmt"
-	"log"
-	"math"
-	"net/http"
-	"os"
-	"path/filepath"
-	"strings"
-	"sync"
+	"runtime"
+	"strconv"
+	"syscall"
 	"time"
+	"unsafe"
 
-	"github.com/nina-ai-dev/nina-communication-plugin/comm"
-	"github.com/nina-ai-dev/nina-communication-plugin/whatsapp"
+	"github.com/nina-ai-dev/nina-communication-plugin/plugin"
 )
 
-func env(k, d string) string {
-	if v := os.Getenv(k); v != "" {
-		return v
+func main() {} // a reactor: Nina calls its exports
+
+var (
+	in  [256 << 10]byte // Nina writes a request or an event here (nina_in)
+	out [64 << 10]byte  // an answer
+	why [1 << 10]byte   // a facility's reason
+	p   = &plugin.Plugin{H: host{}}
+)
+
+func ptr(b []byte) uint32 {
+	if cap(b) == 0 {
+		return 0
 	}
-	return d
+	return uint32(uintptr(unsafe.Pointer(unsafe.SliceData(b[:1]))))
 }
 
-func main() {
-	log.SetFlags(log.Ltime)
-	listen := env("NINA_PLUGIN_LISTEN", "127.0.0.1:8792")
-	nina := &Nina{URL: strings.TrimRight(env("NINA_URL", "http://127.0.0.1:8770"), "/"), Token: os.Getenv("NINA_PLUGIN_TOKEN")}
-	data := env("NINA_PLUGIN_DATA", ".")
-	var m map[string]any
-	if s := os.Getenv("NINA_PLUGIN_CONFIG"); s != "" && s != "null" {
-		if err := json.Unmarshal([]byte(s), &m); err != nil {
-			log.Fatalf("its config: %v", err)
+func sptr(s string) uint32 {
+	if s == "" {
+		return 0
+	}
+	return uint32(uintptr(unsafe.Pointer(unsafe.StringData(s))))
+}
+
+func answer(b []byte) uint64 { return uint64(ptr(out[:]))<<32 | uint64(copy(out[:], b)) }
+
+func fail(reason string) uint64 {
+	return 1<<63 | uint64(ptr(out[:]))<<32 | uint64(copy(out[:], reason))
+}
+
+//go:wasmexport nina_in
+func ninaIn(n uint32) uint32 {
+	if int(n) > len(in) {
+		return 0
+	}
+	return ptr(in[:])
+}
+
+//go:wasmexport nina_start
+func ninaStart() uint64 {
+	if err := p.Start(); err != nil {
+		return fail(err.Error())
+	}
+	return answer(nil)
+}
+
+//go:wasmexport nina_tick
+func ninaTick(now int64) { p.Tick(time.UnixMilli(now)) }
+
+//go:wasmexport nina_tool
+func ninaTool(nlen, alen uint32) uint64 { return fail("no tools: her chat_read reads its chats") }
+
+//go:wasmexport nina_recv
+func ninaRecv(id, kind, n uint32) uint64 {
+	if int(n) > len(in) {
+		return answer(nil)
+	}
+	return answer(p.Recv(id, int(kind), in[:n]))
+}
+
+//go:wasmexport nina_ui
+func ninaUI(n uint32) uint64 {
+	req := in[:n]
+	line := req
+	for i, c := range req {
+		if c == '\n' {
+			line, req = req[:i], req[i+1:]
+			break
 		}
 	}
-	c, err := comm.ReadConfig(m)
-	if err != nil {
-		log.Fatal(err)
-	}
-	if !c.Enabled {
-		log.Print("off (its config: enabled false)")
-		select {}
-	}
-	store := filepath.Join(data, "whatsapp.db")
-	if _, given := m["store"]; given {
-		store = c.Store
-	}
-	ctx := context.Background()
-	wa, err := whatsapp.Open(ctx, whatsapp.Config{Store: store, Names: c.Names, Show: c.Show, MinGap: c.MinGap, PerHour: c.PerHour,
-		Mode: c.Answer, Keep: c.Keep,
-		Answer:  func(ctx context.Context, r whatsapp.Request) (string, error) { return nina.Ask(ctx, comm.Goal(r)) },
-		Log:     func(kind string, d map[string]any) { nina.Event(kind, d) },
-		Changed: nina.Changed,
-		Strain: func(err error) {
-			if err != nil {
-				log.Printf("her answer: %v", err)
-			}
-		}})
-	if err != nil {
-		log.Fatalf("whatsapp: %v", err)
-	}
-	if wa.LoggedIn() {
-		go connect(ctx, wa, c)
-	} else {
-		log.Print("not linked yet: her settings' Communication card links it (Link a device: the QR on her screen)")
-	}
-	mux := http.NewServeMux()
-	mux.Handle("/mcp", &MCP{Tools: []Tool{readTool(wa)}})
-	mux.HandleFunc("/nina/answer", nina.answered)
-	(&Settings{WA: wa, Connect: func() { go connect(ctx, wa, c) }}).routes(mux)
-	log.Printf("nina-communication: MCP and her WhatsApp at http://%s; her panel %s; answers %s", listen, nina.URL, c.Answer)
-	log.Fatal(http.ListenAndServe(listen, mux))
-}
-
-// connect: connected in the background, again after a failure (10 s, doubling to 5 min).
-func connect(ctx context.Context, wa *whatsapp.Client, c comm.Config) {
-	wait := 10 * time.Second
-	for {
-		err := wa.Connect(ctx)
-		if err == nil {
-			log.Printf("whatsapp: connected (answers: %s; keeps %v; shows %v)", c.Answer, c.Keep, wa.Shown())
-			return
+	method, path := line, line[:0]
+	for i, c := range line {
+		if c == ' ' {
+			method, path = line[:i], line[i+1:]
+			break
 		}
-		log.Printf("whatsapp: %v (again in %s)", err, wait)
-		time.Sleep(wait)
-		wait = min(2*wait, 5*time.Minute)
 	}
+	code, body := p.UI(string(method), string(path), req)
+	o := strconv.AppendInt(out[:0], int64(code), 10)
+	o = append(o, '\n')
+	if len(o)+len(body) > len(out) {
+		return fail("its answer is larger than its buffer")
+	}
+	o = append(o, body...)
+	return uint64(ptr(out[:]))<<32 | uint64(len(o))
 }
 
-// Nina is her panel, as this plugin calls it.
-type Nina struct {
-	URL, Token string
-	HTTP       *http.Client
-	mu         sync.Mutex
-	waiting    map[string]chan answer
+// Nina's facilities (those it uses).
+
+//go:wasmimport nina log
+func hostLog(p, n uint32)
+
+//go:wasmimport nina config_get
+func hostConfigGet(outP, outCap uint32) int32
+
+//go:wasmimport nina config_set
+func hostConfigSet(p, n uint32) int32
+
+//go:wasmimport nina data_get
+func hostDataGet(nameP, nameN, outP, outCap uint32) int32
+
+//go:wasmimport nina data_set
+func hostDataSet(nameP, nameN, p, n uint32) int32
+
+//go:wasmimport nina tell
+func hostTell(actP, actN, argP, argN, outP, outCap uint32) int32
+
+//go:wasmimport nina chat_in
+func hostChatIn(p, n, outP, outCap uint32) int32
+
+//go:wasmimport nina qr
+func hostQR(p, n, outP, outCap uint32) int32
+
+//go:wasmimport nina http_start
+func hostHTTPStart(reqP, reqN, outP, outCap uint32) int32
+
+//go:wasmimport nina http_cancel
+func hostHTTPCancel(id uint32) int32
+
+//go:wasmimport nina random
+func hostRandom(p, n uint32)
+
+//go:wasmimport nina md5
+func hostMD5(inP, inN, outP uint32)
+
+//go:wasmimport nina sha256
+func hostSHA256(inP, inN, outP uint32)
+
+//go:wasmimport nina hmac_sha256
+func hostHMAC(keyP, keyN, inP, inN, outP uint32)
+
+//go:wasmimport nina hkdf_sha256
+func hostHKDF(saltP, saltN, ikmP, ikmN, infoP, infoN, outP, outCap uint32) int32
+
+//go:wasmimport nina pbkdf2_sha256
+func hostPBKDF2(passP, passN, saltP, saltN, iter, outP, outCap uint32) int32
+
+//go:wasmimport nina aes_gcm_seal_ad
+func hostSealAD(keyP, keyN, nonceP, nonceN, inP, inN, adP, adN, outP, outCap uint32) int32
+
+//go:wasmimport nina aes_ctr
+func hostCTR(keyP, keyN, ivP, ivN, inP, inN, outP, outCap uint32) int32
+
+//go:wasmimport nina key_new
+func hostKeyNew(nameP, nameN, outP, outCap uint32) int32
+
+//go:wasmimport nina key_public
+func hostKeyPublic(nameP, nameN, outP, outCap uint32) int32
+
+//go:wasmimport nina key_del
+func hostKeyDel(nameP, nameN uint32) int32
+
+//go:wasmimport nina x25519
+func hostX25519(nameP, nameN, peerP, peerN, outP, outCap uint32) int32
+
+//go:wasmimport nina xeddsa_sign
+func hostSign(nameP, nameN, msgP, msgN, outP, outCap uint32) int32
+
+//go:wasmimport nina xeddsa_verify
+func hostVerify(pubP, pubN, msgP, msgN, sigP, sigN uint32) int32
+
+//go:wasmimport nina kv_get
+func hostKVGet(keyP, keyN, outP, outCap uint32) int32
+
+//go:wasmimport nina kv_set
+func hostKVSet(keyP, keyN, valP, valN uint32) int32
+
+//go:wasmimport nina kv_del
+func hostKVDel(keyP, keyN uint32) int32
+
+//go:wasmimport nina kv_scan
+func hostKVScan(preP, preN, fromP, fromN, flags, outP, outCap uint32) int32
+
+//go:wasmimport nina sock_open
+func hostSockOpen(specP, specN, outP, outCap uint32) int32
+
+//go:wasmimport nina sock_send
+func hostSockSend(id, p, n uint32) int32
+
+//go:wasmimport nina sock_close
+func hostSockClose(id uint32) int32
+
+//go:wasmimport nina noise_hello
+func hostNoiseHello(id, p, n, outP, outCap uint32) int32
+
+//go:wasmimport nina noise_finish
+func hostNoiseFinish(id, p, n, outP, outCap uint32) int32
+
+//go:wasmimport nina proto_schema
+func hostProtoSchema(p, n, outP, outCap uint32) int32
+
+//go:wasmimport nina proto_decode
+func hostProtoDecode(tP, tN, inP, inN, outP, outCap uint32) int32
+
+//go:wasmimport nina proto_encode
+func hostProtoEncode(tP, tN, inP, inN, outP, outCap uint32) int32
+
+//go:wasmimport nina signal_identity
+func hostSigIdentity(outP, outCap uint32) int32
+
+//go:wasmimport nina signal_prekeys
+func hostSigPrekeys(count, outP, outCap uint32) int32
+
+//go:wasmimport nina signal_bundle
+func hostSigBundle(aP, aN, jP, jN, outP, outCap uint32) int32
+
+//go:wasmimport nina signal_encrypt
+func hostSigEncrypt(aP, aN, pP, pN, outP, outCap uint32) int64
+
+//go:wasmimport nina signal_decrypt
+func hostSigDecrypt(aP, aN, typ, sP, sN, outP, outCap uint32) int32
+
+//go:wasmimport nina signal_group_key
+func hostSigGroupKey(gP, gN, sP, sN, outP, outCap uint32) int32
+
+//go:wasmimport nina signal_group_process
+func hostSigGroupProcess(gP, gN, sP, sN, kP, kN, outP, outCap uint32) int32
+
+//go:wasmimport nina signal_group_encrypt
+func hostSigGroupEncrypt(gP, gN, sP, sN, pP, pN, outP, outCap uint32) int32
+
+//go:wasmimport nina signal_group_decrypt
+func hostSigGroupDecrypt(gP, gN, sP, sN, cP, cN, outP, outCap uint32) int32
+
+//go:wasmimport nina signal_forget
+func hostSigForget(aP, aN, outP, outCap uint32) int32
+
+//go:wasmimport nina signal_import
+func hostSigImport(outP, outCap uint32) int32
+
+//go:wasmimport nina signal_reset
+func hostSigReset(outP, outCap uint32) int32
+
+type host struct{}
+
+func n32(b []byte) uint32 { return uint32(len(b)) }
+
+func sn(s string) uint32 { return uint32(len(s)) }
+
+// result is a facility's length, or its reason (in the buffer it wrote into) as an error.
+func result(n int32, buf []byte) (int, error) {
+	if n < 0 {
+		if len(buf) == 0 {
+			return 0, errors.New("refused (her log says why)")
+		}
+		return 0, errors.New(string(buf[:min(int(-n), len(buf))]))
+	}
+	return int(n), nil
 }
 
-type answer struct{ Text, Error string }
+// res is a facility's result whose reason goes into why.
+func res(n int32) (int, error) { return result(n, why[:]) }
 
-func (n *Nina) do(action string, arg map[string]any) error {
-	arg["token"] = n.Token
-	a, _ := json.Marshal(arg)
-	body, _ := json.Marshal(map[string]string{"action": action, "arg": string(a)})
-	hc := n.HTTP
-	if hc == nil {
-		hc = &http.Client{Timeout: 15 * time.Second}
-	}
-	resp, err := hc.Post(n.URL+"/api/do", "application/json", bytes.NewReader(body))
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		var e struct{ Error string }
-		json.NewDecoder(resp.Body).Decode(&e)
-		return fmt.Errorf("%s: %s %s", action, resp.Status, e.Error)
+func (host) Log(line string) { hostLog(sptr(line), sn(line)); runtime.KeepAlive(line) }
+
+func (host) Env(name string) string { v, _ := syscall.Getenv(name); return v }
+
+func (host) Now() time.Time { return time.Now() }
+
+func (host) ConfigGet(o []byte) (int, error) { return result(hostConfigGet(ptr(o), n32(o)), o) }
+
+func (host) ConfigSet(b []byte) error {
+	if hostConfigSet(ptr(b), n32(b)) < 0 {
+		return errors.New("its settings were not kept (her log says why)")
 	}
 	return nil
 }
 
-// Event: on her screens' stream (a card's).
-func (n *Nina) Event(kind string, d map[string]any) {
-	if err := n.do("plugin_event", map[string]any{"kind": kind, "data": d}); err != nil {
-		log.Printf("her screens: %v", err)
-	}
+func (host) DataGet(name string, o []byte) (int, error) {
+	return result(hostDataGet(sptr(name), sn(name), ptr(o), n32(o)), o)
 }
 
-// Changed: her settings redrawn (linked, its groups read).
-func (n *Nina) Changed() {
-	if err := n.do("plugin_changed", map[string]any{}); err != nil {
-		log.Printf("her settings: %v", err)
+func (host) DataSet(name string, b []byte) error {
+	if hostDataSet(sptr(name), sn(name), ptr(b), n32(b)) < 0 {
+		return errors.New("its file was not kept (her log says why)")
 	}
+	return nil
 }
 
-// Ask: a goal as her quiet task; her answer comes to /nina/answer (five minutes at most).
-func (n *Nina) Ask(ctx context.Context, goal string) (string, error) {
-	b := make([]byte, 8)
-	rand.Read(b)
-	id := hex.EncodeToString(b)
-	ch := make(chan answer, 1)
-	n.mu.Lock()
-	if n.waiting == nil {
-		n.waiting = map[string]chan answer{}
-	}
-	n.waiting[id] = ch
-	n.mu.Unlock()
-	defer func() { n.mu.Lock(); delete(n.waiting, id); n.mu.Unlock() }()
-	if err := n.do("plugin_task", map[string]any{"id": id, "goal": goal}); err != nil {
-		return "", err
-	}
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
-	defer cancel()
-	select {
-	case a := <-ch:
-		if a.Error != "" {
-			return a.Text, errors.New(a.Error)
-		}
-		return a.Text, nil
-	case <-ctx.Done():
-		return "", fmt.Errorf("no answer from her: %w", ctx.Err())
-	}
+func (host) Tell(action string, arg []byte) error {
+	_, err := res(hostTell(sptr(action), sn(action), ptr(arg), n32(arg), ptr(why[:]), n32(why[:])))
+	runtime.KeepAlive(arg)
+	return err
 }
 
-func (n *Nina) answered(w http.ResponseWriter, r *http.Request) {
-	var a struct{ ID, Text, Error string }
-	if err := json.NewDecoder(r.Body).Decode(&a); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-	n.mu.Lock()
-	ch := n.waiting[a.ID]
-	n.mu.Unlock()
-	if ch == nil {
-		http.Error(w, "no question "+a.ID, http.StatusNotFound)
-		return
-	}
-	ch <- answer{Text: a.Text, Error: a.Error}
-	w.Write([]byte("{}"))
+func (host) ChatIn(msg, o []byte) (int, error) {
+	return result(hostChatIn(ptr(msg), n32(msg), ptr(o), n32(o)), o)
 }
 
-// WA is what her settings use of the WhatsApp client (whatsapp.Client; tests: a fake).
-type WA interface {
-	Info() map[string]any
-	StartLink(ctx context.Context) error
-	Unlink(ctx context.Context) error
-	RefreshGroups(ctx context.Context)
-	SetShow(names []string)
-	Shown() []string
-	LoggedIn() bool
+func (host) QR(text string, o []byte) (int, error) {
+	return result(hostQR(sptr(text), sn(text), ptr(o), n32(o)), o)
 }
 
-// Settings are her settings' card's calls (core.WhatsAppShows, through her persona's remoteWhatsApp).
-type Settings struct {
-	WA      WA
-	Connect func() // after a link completes
+func (host) HTTPStart(req []byte) (uint32, error) {
+	id, err := res(hostHTTPStart(ptr(req), n32(req), ptr(why[:]), n32(why[:])))
+	return uint32(id), err
 }
 
-func (s *Settings) routes(mux *http.ServeMux) {
-	reply := func(w http.ResponseWriter, v any, err error) {
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadGateway)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(v)
-	}
-	mux.HandleFunc("POST /whatsapp/info", func(w http.ResponseWriter, r *http.Request) { reply(w, s.WA.Info(), nil) })
-	mux.HandleFunc("POST /whatsapp/link", func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		defer cancel()
-		was := s.WA.LoggedIn()
-		err := s.WA.StartLink(ctx)
-		if err == nil && !was && s.Connect != nil {
-			go func() { // the link completes on the phone: connected once it has
-				for i := 0; i < 120 && !s.WA.LoggedIn(); i++ {
-					time.Sleep(time.Second)
-				}
-				if s.WA.LoggedIn() {
-					s.Connect()
-				}
-			}()
-		}
-		reply(w, map[string]any{}, err)
-	})
-	mux.HandleFunc("POST /whatsapp/unlink", func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		defer cancel()
-		reply(w, map[string]any{}, s.WA.Unlink(ctx))
-	})
-	mux.HandleFunc("POST /whatsapp/refresh", func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		defer cancel()
-		s.WA.RefreshGroups(ctx)
-		reply(w, map[string]any{}, nil)
-	})
-	mux.HandleFunc("POST /whatsapp/show", func(w http.ResponseWriter, r *http.Request) {
-		var a struct {
-			Show []string `json:"show"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&a); err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
-			return
-		}
-		s.WA.SetShow(a.Show)
-		reply(w, map[string]any{}, nil)
-	})
-	mux.HandleFunc("POST /whatsapp/shown", func(w http.ResponseWriter, r *http.Request) {
-		reply(w, map[string]any{"show": s.WA.Shown()}, nil)
-	})
+func (host) HTTPCancel(id uint32) { hostHTTPCancel(id) }
+
+func (host) Random(b []byte) { hostRandom(ptr(b), n32(b)) }
+
+func (host) MD5(in []byte, o *[16]byte) { hostMD5(ptr(in), n32(in), ptr(o[:])) }
+
+func (host) SHA256(in []byte, o *[32]byte) { hostSHA256(ptr(in), n32(in), ptr(o[:])) }
+
+func (host) HMAC(key, in []byte, o *[32]byte) {
+	hostHMAC(ptr(key), n32(key), ptr(in), n32(in), ptr(o[:]))
 }
 
-// Tool is one MCP tool.
-type Tool struct {
-	Name, Description string
-	Schema            map[string]any
-	Call              func(ctx context.Context, args map[string]any) (string, bool) // its text; true: an error
+func (host) HKDF(salt, ikm, info, o []byte) error {
+	_, err := result(hostHKDF(ptr(salt), n32(salt), ptr(ikm), n32(ikm), ptr(info), n32(info), ptr(o), n32(o)), o)
+	return err
 }
 
-func readTool(wa *whatsapp.Client) Tool {
-	return Tool{Name: "whatsapp_read",
-		Description: "The last messages of one of Nina's WhatsApp chats (a group, or a person who wrote to her), oldest first. " +
-			"Without a chat (\"any new WhatsApp messages?\"): the chats someone wrote in during the last day, each with its " +
-			"latest message, the newest first; never guess a chat's name. Read only.",
-		Schema: map[string]any{"type": "object", "properties": map[string]any{
-			"chat":  map[string]any{"type": "string", "description": "the group's or the person's name, as the person said it; leave it out for what is new"},
-			"count": map[string]any{"type": "integer", "description": "how many messages (default 15)"}}},
-		Call: func(ctx context.Context, a map[string]any) (string, bool) {
-			name, _ := a["chat"].(string)
-			n := 15
-			if f, ok := a["count"].(float64); ok && f > 0 {
-				n = int(math.Min(f, 50))
-			}
-			return comm.Read(wa, name, n), false
-		}}
+func (host) PBKDF2(pass, salt []byte, iter int, o []byte) error {
+	_, err := result(hostPBKDF2(ptr(pass), n32(pass), ptr(salt), n32(salt), uint32(iter), ptr(o), n32(o)), o)
+	return err
 }
 
-// MCP is the plugin's MCP server (streamable HTTP, JSON answers).
-type MCP struct{ Tools []Tool }
+func (host) SealAD(key, nonce, plain, ad, o []byte) (int, error) {
+	return result(hostSealAD(ptr(key), n32(key), ptr(nonce), n32(nonce), ptr(plain), n32(plain), ptr(ad), n32(ad), ptr(o), n32(o)), o)
+}
 
-func (s *MCP) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "POST JSON-RPC", http.StatusMethodNotAllowed)
-		return
+func (host) CTR(key, iv, in, o []byte) error {
+	_, err := result(hostCTR(ptr(key), n32(key), ptr(iv), n32(iv), ptr(in), n32(in), ptr(o), n32(o)), o)
+	return err
+}
+
+func (host) KeyNew(name string, pub *[32]byte) error {
+	_, err := result(hostKeyNew(sptr(name), sn(name), ptr(pub[:]), 32), pub[:])
+	return err
+}
+
+func (host) KeyPublic(name string, pub *[32]byte) error {
+	_, err := result(hostKeyPublic(sptr(name), sn(name), ptr(pub[:]), 32), pub[:])
+	return err
+}
+
+func (host) KeyDel(name string) error {
+	if hostKeyDel(sptr(name), sn(name)) < 0 {
+		return errors.New("refused (her log says why)")
 	}
-	var q struct {
-		ID     json.RawMessage `json:"id"`
-		Method string          `json:"method"`
-		Params json.RawMessage `json:"params"`
+	return nil
+}
+
+func (host) X25519(name string, peer []byte, o *[32]byte) error {
+	_, err := result(hostX25519(sptr(name), sn(name), ptr(peer), n32(peer), ptr(o[:]), 32), o[:])
+	return err
+}
+
+func (host) Sign(name string, msg []byte, sig *[64]byte) error {
+	_, err := result(hostSign(sptr(name), sn(name), ptr(msg), n32(msg), ptr(sig[:]), 64), sig[:])
+	return err
+}
+
+func (host) Verify(pub, msg, sig []byte) bool {
+	return hostVerify(ptr(pub), n32(pub), ptr(msg), n32(msg), ptr(sig), n32(sig)) == 1
+}
+
+func (host) KVGet(key string, o []byte) (int, error) {
+	return result(hostKVGet(sptr(key), sn(key), ptr(o), n32(o)), o)
+}
+
+func (host) KVSet(key string, val []byte) error {
+	if hostKVSet(sptr(key), sn(key), ptr(val), n32(val)) < 0 {
+		return errors.New("not kept (her log says why)")
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&q); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
+	return nil
+}
+
+func (host) KVDel(key string) error {
+	hostKVDel(sptr(key), sn(key))
+	return nil
+}
+
+func (host) KVScan(prefix, from string, flags uint32, o []byte) (int, error) {
+	return result(hostKVScan(sptr(prefix), sn(prefix), sptr(from), sn(from), flags, ptr(o), n32(o)), o)
+}
+
+func (host) SockOpen(spec []byte) (uint32, error) {
+	id, err := res(hostSockOpen(ptr(spec), n32(spec), ptr(why[:]), n32(why[:])))
+	return uint32(id), err
+}
+
+func (host) SockSend(id uint32, b []byte) error {
+	switch hostSockSend(id, ptr(b), n32(b)) {
+	case -1:
+		return errors.New("closed")
+	case -2:
+		return errors.New("refused (her log says why)")
 	}
-	if len(q.ID) == 0 {
-		w.WriteHeader(http.StatusAccepted)
-		return
+	return nil
+}
+
+func (host) SockClose(id uint32) { hostSockClose(id) }
+
+func (host) NoiseHello(id uint32, hello, o []byte) (int, error) {
+	return result(hostNoiseHello(id, ptr(hello), n32(hello), ptr(o), n32(o)), o)
+}
+
+func (host) NoiseFinish(id uint32, payload, o []byte) (int, error) {
+	return result(hostNoiseFinish(id, ptr(payload), n32(payload), ptr(o), n32(o)), o)
+}
+
+func (host) ProtoSchema(fdset []byte) error {
+	_, err := res(hostProtoSchema(ptr(fdset), n32(fdset), ptr(why[:]), n32(why[:])))
+	return err
+}
+
+func (host) ProtoDecode(typ string, b, o []byte) (int, error) {
+	return result(hostProtoDecode(sptr(typ), sn(typ), ptr(b), n32(b), ptr(o), n32(o)), o)
+}
+
+func (host) ProtoEncode(typ string, doc, o []byte) (int, error) {
+	return result(hostProtoEncode(sptr(typ), sn(typ), ptr(doc), n32(doc), ptr(o), n32(o)), o)
+}
+
+func (host) SignalIdentity(o *[36]byte) error {
+	_, err := result(hostSigIdentity(ptr(o[:]), 36), o[:])
+	return err
+}
+
+func (host) SignalPrekeys(count int, o []byte) (int, error) {
+	return result(hostSigPrekeys(uint32(count), ptr(o), n32(o)), o)
+}
+
+func (host) SignalBundle(addr string, bundle []byte) error {
+	_, err := res(hostSigBundle(sptr(addr), sn(addr), ptr(bundle), n32(bundle), ptr(why[:]), n32(why[:])))
+	return err
+}
+
+func (host) SignalEncrypt(addr string, plain, o []byte) (int, int, error) {
+	r := hostSigEncrypt(sptr(addr), sn(addr), ptr(plain), n32(plain), ptr(o), n32(o))
+	if r < 0 {
+		_, err := result(int32(r), o)
+		return 0, 0, err
 	}
-	out := map[string]any{"jsonrpc": "2.0", "id": q.ID}
-	switch q.Method {
-	case "initialize":
-		b := make([]byte, 8)
-		rand.Read(b)
-		w.Header().Set("Mcp-Session-Id", hex.EncodeToString(b))
-		out["result"] = map[string]any{"protocolVersion": "2025-03-26", "capabilities": map[string]any{"tools": map[string]any{}},
-			"serverInfo": map[string]any{"name": "nina-communication", "version": "0.2.0"}}
-	case "ping":
-		out["result"] = map[string]any{}
-	case "tools/list":
-		ts := []map[string]any{}
-		for _, t := range s.Tools {
-			ts = append(ts, map[string]any{"name": t.Name, "description": t.Description, "inputSchema": t.Schema})
-		}
-		out["result"] = map[string]any{"tools": ts}
-	case "tools/call":
-		var p struct {
-			Name      string         `json:"name"`
-			Arguments map[string]any `json:"arguments"`
-		}
-		json.Unmarshal(q.Params, &p)
-		text, isErr := "no tool "+p.Name, true
-		for _, t := range s.Tools {
-			if t.Name == p.Name {
-				text, isErr = t.Call(r.Context(), p.Arguments)
-			}
-		}
-		out["result"] = map[string]any{"content": []map[string]any{{"type": "text", "text": text}}, "isError": isErr}
-	default:
-		out["error"] = map[string]any{"code": -32601, "message": "no method " + q.Method}
-	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(out)
+	return int(r >> 32), int(uint32(r)), nil
+}
+
+func (host) SignalDecrypt(addr string, typ int, sealed, o []byte) (int, error) {
+	return result(hostSigDecrypt(sptr(addr), sn(addr), uint32(typ), ptr(sealed), n32(sealed), ptr(o), n32(o)), o)
+}
+
+func (host) SignalGroupKey(group, sender string, o []byte) (int, error) {
+	return result(hostSigGroupKey(sptr(group), sn(group), sptr(sender), sn(sender), ptr(o), n32(o)), o)
+}
+
+func (host) SignalGroupProcess(group, sender string, skdm []byte) error {
+	_, err := res(hostSigGroupProcess(sptr(group), sn(group), sptr(sender), sn(sender), ptr(skdm), n32(skdm), ptr(why[:]), n32(why[:])))
+	return err
+}
+
+func (host) SignalGroupEncrypt(group, sender string, plain, o []byte) (int, error) {
+	return result(hostSigGroupEncrypt(sptr(group), sn(group), sptr(sender), sn(sender), ptr(plain), n32(plain), ptr(o), n32(o)), o)
+}
+
+func (host) SignalGroupDecrypt(group, sender string, sealed, o []byte) (int, error) {
+	return result(hostSigGroupDecrypt(sptr(group), sn(group), sptr(sender), sn(sender), ptr(sealed), n32(sealed), ptr(o), n32(o)), o)
+}
+
+func (host) SignalForget(addr string) error {
+	_, err := res(hostSigForget(sptr(addr), sn(addr), ptr(why[:]), n32(why[:])))
+	return err
+}
+
+func (host) SignalImport() (int, error) { return res(hostSigImport(ptr(why[:]), n32(why[:]))) }
+
+func (host) SignalReset() error {
+	_, err := res(hostSigReset(ptr(why[:]), n32(why[:])))
+	return err
 }

@@ -1,11 +1,21 @@
-nina-communication-plugin: Nina's WhatsApp plugin
+nina-communication-plugin: Nina's WhatsApp channel
 Copyright 2026 ibnHatab
 
-Licensed under the GNU General Public License, version 3 (see LICENSE), because it is built on go.mau.fi/libsignal
-(GPL-3.0). It also uses go.mau.fi/whatsmeow and go.mau.fi/util (both MPL-2.0).
+Licensed under the GNU General Public License, version 3 (see LICENSE).
 
-It imports nina-live, which is under the Anti-Capitalist Software License. Building them together for your own use is
-up to you. Do not distribute a built program that contains both: the two licences do not allow it.
+The module (plugin/, cmd/nina-communication) is WhatsApp's protocol rewritten from go.mau.fi/whatsmeow
+(Copyright (c) 2021 Tulir Asokan, Mozilla Public License 2.0, https://mozilla.org/MPL/2.0/): the files marked
+"Portions derived from whatsmeow" carry logic of its handshake.go, pair.go, pair-code.go, qrchan.go, message.go,
+send.go, receipt.go, retry.go, prekeys.go, user.go, group.go, notification.go, connectionevents.go, keepalive.go,
+store/clientpayload.go, cstoken.go and types/jid.go, and plugin/schema.go is generated from its protobuf schemas
+(proto/waWa6, waCert, waAdv, waCompanionReg, waE2E). Those portions remain available under the MPL-2.0; whatsmeow's
+source is at https://github.com/tulir/whatsmeow. The module links neither whatsmeow nor libsignal: Nina's facilities
+do the cryptography, the Signal protocol and the transport.
 
-whatsapp/ was nina-live's package, by the same author; it moved here on 2026-12-04 and is licensed here under
-the GPL-3.0 with the rest of this plugin.
+The exporter (export/, cmd/nina-whatsapp-export) reads whatsmeow's SQLite store (its tables, as whatsmeow's
+store/sqlstore writes them) and uses its protobuf types (MPL-2.0) and modernc.org/sqlite (BSD-3-Clause).
+
+The tests (moduletest/, internal/fakewa) use whatsmeow (MPL-2.0), go.mau.fi/libsignal (GPL-3.0) and nina-live,
+which is under the Anti-Capitalist Software License. Building them together for your own tests is up to you. Do not
+distribute a built program that contains nina-live and this plugin's GPL code: the two licences do not allow it. The
+module and the exporter do not contain nina-live.
