@@ -303,10 +303,8 @@ func (p *Plugin) handleMessage(now time.Time, src source, encID JID, msg *J) {
 	}
 	m := chatMsg{src: src, text: text, typ: typ, self: self}
 	if ctx.Exists() {
-		m.replyTo = ctx.Get("stanzaID").Str()
-		if q, ok := ParseJID(ctx.Get("participant").Str()); ok && m.replyTo != "" {
-			m.replyToHer = p.mine(q) && !self
-		}
+		m.replyTo = ctx.Get("stanzaID").Str() // whether it quotes one of her answers is her channel layer's to say (her
+		// store has their ids): on the person's own number, a reply to the person is not one to her (2026-12-09)
 		for _, j := range ctx.Get("mentionedJID").Vals {
 			if q, ok := ParseJID(j.Str()); ok && p.mine(q) {
 				m.mentionsHer = true
@@ -361,9 +359,12 @@ func (p *Plugin) tell(m chatMsg) {
 	if name == "" {
 		name = p.asPN(s.chat).User
 	}
-	from := s.notify
-	if s.fromMe {
+	from := s.notify // the sender's own name; the number's own words (the person's, on their number): theirs, else "you"
+	if s.fromMe && from == "" {
 		from = p.set.PushName
+		if from == "" {
+			from = "you"
+		}
 	}
 	b := append(p.out[:0], '{')
 	b = jfield(b, "chat", p.chatID(s.chat))

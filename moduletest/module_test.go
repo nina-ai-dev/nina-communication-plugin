@@ -564,6 +564,17 @@ func TestLinkByCodeThenMessagesReconnectAndUnlink(t *testing.T) {
 		"notify": "Ada", "type": "text"}, Content: []waBinary.Node{ada.seal(t, &waE2E.Message{Conversation: proto.String("are you there?")})}})
 	m := n.chat(t, "M1")
 	n.logged(t, "a direct message (pkmsg): given to her: answering") // never its words or who
+	if m["reply_to_her"] != nil {
+		t.Errorf("a reply flag from the module (her channel layer finds replies to her answers): %v", m)
+	}
+	srv.Mu.Lock()
+	for _, tag := range srv.Seen { // no name given (a linked number's): no presence, which would rename the number
+		if strings.HasPrefix(tag, "presence") {
+			t.Errorf("a presence with a name it was not given: %v", srv.Seen)
+			break
+		}
+	}
+	srv.Mu.Unlock()
 	if m["chat"] != adaPN.String() || m["kind"] != "direct" || m["text"] != "are you there?" || m["from"] != "Ada" || m["chat_name"] != "Ada" {
 		t.Errorf("her message: %v", m)
 	}

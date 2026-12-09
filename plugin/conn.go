@@ -452,11 +452,9 @@ func (p *Plugin) onSuccess(now time.Time, n *Node) {
 		p.settled()
 	}, N("count"))
 	p.query("passive", "set", ServerJID, nil, N("active"))
-	name := p.set.PushName
-	if name == "" {
-		name = "Nina"
-	}
-	p.send(N("presence", "type", "available", "name", name))
+	if name := p.set.PushName; name != "" { // a presence names the account: never a name it was not given (as
+		p.send(N("presence", "type", "available", "name", name)) // whatsmeow's ErrNoPushName). "Nina" renamed the person's
+	} // own number on the maintainer's Pixel, 2026-12-09: their messages were shown as Nina's
 	p.loadGroups()
 	p.mapModes()
 	p.say(Connected, "")
