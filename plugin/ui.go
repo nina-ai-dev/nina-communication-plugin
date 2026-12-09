@@ -212,8 +212,7 @@ func (p *Plugin) groupsRead() {
 }
 
 // mapModes carries the process plugin's settings (its config: answer, keep, names, show, min_gap, per_hour) onto
-// her channel layer's, once, when it first connects: "self" and "none" are her answering switch off (the number's own
-// chat still answered), "named" on.
+// her channel layer's, once, when it first connects: "self" and "none" are her answering switch off, "named" on.
 func (p *Plugin) mapModes() {
 	if p.set.Mapped || !p.loggedIn {
 		return
@@ -233,7 +232,7 @@ func (p *Plugin) mapModes() {
 	p.set.Keep, p.set.Mapped = keep, true
 	p.save()
 	b := append([]byte(nil), `{"channel":"whatsapp"`...)
-	b = jbool(b, "answering", mode == "named") // self (the person's own number) and none: her switch off, the self chat still hers
+	b = jbool(b, "answering", mode == "named") // self (the person's own number) and none: her switch off
 	var names []string
 	for _, n := range cfg.Get("names").Vals {
 		names = append(names, n.Str())

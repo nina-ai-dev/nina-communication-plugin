@@ -391,7 +391,7 @@ func (p *Plugin) tell(m chatMsg) {
 		b = jbool(b, "me", true) // the number's own words elsewhere (its phone): kept, never answered
 	}
 	if m.self {
-		b = jbool(b, "self", true) // the person's own chat with her: answered even with her switch off
+		b = jbool(b, "self", true) // the number's chat with itself (her channel layer answers it as any direct chat)
 	}
 	b = append(b, '}')
 	p.out = b
