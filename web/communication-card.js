@@ -40,7 +40,7 @@ class NinaCommunicationCard extends Base {
       .qr { display: block; margin: 8px auto; width: 240px; height: 240px; background: #fff; border-radius: 8px; padding: 8px; }
       ol { margin: 4px 0 4px 1.2em; padding: 0; } h4 { margin: 10px 0 2px; font-weight: 600; font-size: .95em; } [hidden] { display: none !important; }
       .groups { --list-height: 220px; } .groups .item { align-items: center; cursor: pointer; padding: 5px 0; }
-      .groups .item input { flex: none; width: 16px; height: 16px; margin: 0; padding: 0; accent-color: #d97757; }`;
+`; // its groups' checkboxes: her sheet's switch (acasa nina-ui.js)
   }
   setConfig(c) {
     this.c = c || {};
