@@ -1,0 +1,11 @@
+# WhatsApp tied to Nina's ontology (nina-narratives methodology/ONTOLOGY-FIRST.md; checked by ontology/providers.py).
+# It is a channel and has no tools of its own. What a message in means to her, and sending as a deed (tell, publish,
+# invite), wait for the bridge's scope (nina-narratives ontology/COMMUNICATION-BRIDGE.md): this file names only the
+# classes its channel is about.
+ontology: nina_ontology
+entities:
+  contact: {class: person}
+  group: {class: group}
+  message: {class: statement}
+provides:
+  channel: [person, group, statement]
