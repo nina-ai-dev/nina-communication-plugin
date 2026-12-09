@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 	"unicode"
-	"unicode/utf8"
 )
 
 // source is who sent a message, where (whatsmeow's MessageSource).
@@ -315,9 +314,7 @@ func (p *Plugin) handleMessage(now time.Time, src source, encID JID, msg *J) {
 	}
 	if src.fromMe {
 		p.learnOwner(src.notify)
-	} else if src.group && p.names(text, p.set.Owner) {
-		m.mentionsHer = true // on the person's own number she is their secretary: a message naming them is hers to answer
-	} // (the maintainer, 2026-12-09: "Hey Vlad, what time is it" in the group went unanswered)
+	}
 	p.keepRecent(src, text)
 	if src.group {
 		p.withGroup(src.chat, func(g *group) {
@@ -507,8 +504,10 @@ func (p *Plugin) msgLog(src source, encs []*Node, told int) {
 	p.log(kind + " message (" + strings.Join(types, ",") + "): " + what)
 }
 
-// learnOwner keeps the number's person's first name, from the name their own messages carry (theirs, typed on their
-// phone; on a number of hers, her own).
+// learnOwner keeps the account's first name, from the name its own messages carry, and makes it the one word that
+// addresses her in a group (her channel layer's names): the maintainer, 2026-12-09: she answers only the name of the
+// account she is on ("Vlad" on his number, as his secretary; "Nina" on hers), never a fixed "nina", so two Ninas in
+// one group do not both answer.
 func (p *Plugin) learnOwner(notify string) {
 	first := strings.TrimSpace(notify)
 	if i := strings.IndexFunc(first, unicode.IsSpace); i > 0 {
@@ -519,25 +518,17 @@ func (p *Plugin) learnOwner(notify string) {
 	}
 	p.set.Owner = first
 	p.save()
+	p.tellNames()
 }
 
-// names: whether text names name as a word of its own (case aside: "Hey Vlad," yes; "Vladimir" no).
-func (p *Plugin) names(text, name string) bool {
-	if name == "" {
-		return false
+// tellNames: the account's name, her channel layer's word for her in a group (sent at each connect too).
+func (p *Plugin) tellNames() {
+	if p.set.Owner == "" {
+		return
 	}
-	lt, ln := strings.ToLower(text), strings.ToLower(name)
-	for i := 0; ; {
-		k := strings.Index(lt[i:], ln)
-		if k < 0 {
-			return false
-		}
-		a, b := i+k, i+k+len(ln)
-		before, _ := utf8.DecodeLastRuneInString(lt[:a])
-		after, _ := utf8.DecodeRuneInString(lt[b:])
-		if (a == 0 || !unicode.IsLetter(before) && !unicode.IsDigit(before)) && (b == len(lt) || !unicode.IsLetter(after) && !unicode.IsDigit(after)) {
-			return true
-		}
-		i = a + 1
+	b := append([]byte(nil), `{"channel":"whatsapp"`...)
+	b = append(jfield(b, "names", p.set.Owner), '}')
+	if err := p.H.Tell("chat_set", b); err != nil {
+		p.log("the account's name not given to her: " + err.Error())
 	}
 }

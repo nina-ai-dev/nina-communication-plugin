@@ -614,6 +614,10 @@ func TestLinkByCodeThenMessagesReconnectAndUnlink(t *testing.T) {
 	c.Expect(t, waitFor, "its receipt", func(x *waBinary.Node) bool {
 		return x.Tag == "receipt" && x.Attrs["id"] == "S1" && x.Attrs["type"] == "sender"
 	})
+	// the account's name, as its own message carries it (Grace Hopper): her one word in a group, given to her channel layer
+	if !n.has("chat_set", `"names":"Grace"`) {
+		t.Error("the account's name not given to her channel layer")
+	}
 	code, ans = n.ui(t, "POST", "/chat/send", `{"chat":"`+herPN.String()+`","text":"At five."}`)
 	if code != 200 {
 		t.Fatalf("send to her own chat: %v", ans)
@@ -648,24 +652,6 @@ func TestLinkByCodeThenMessagesReconnectAndUnlink(t *testing.T) {
 	n.logged(t, "a group message (msg,skmsg): given to her: answering") // each message a line in her log: its kind, what became of it
 	if g["chat"] != club.String() || g["kind"] != "group" || g["mentions_her"] != true || g["chat_name"] != "Book club" || g["sender"] != adaPN.String() {
 		t.Errorf("the group's message: %v", g)
-	}
-	// the number's person (Grace, as her own message named her): a group message naming them is hers (her secretary's);
-	// CONTROL: a word that only begins with the name is not
-	for id, c2 := range map[string]struct {
-		text string
-		want any
-	}{"G2": {"Hey Grace, what time is it?", true}, "G3": {"Graceland was fun", nil}} {
-		gm, _ := proto.Marshal(&waE2E.Message{Conversation: proto.String(c2.text)})
-		sealed2, err := groups.NewGroupCipher(gb, sk, ada.dev).Encrypt(ada.ctx, pad(gm))
-		if err != nil {
-			t.Fatal(err)
-		}
-		c.Send(waBinary.Node{Tag: "message", Attrs: waBinary.Attrs{"from": club, "participant": adaLID, "participant_pn": adaPN,
-			"addressing_mode": "lid", "id": id, "t": "1700000002", "notify": "Ada", "type": "text"},
-			Content: []waBinary.Node{{Tag: "enc", Attrs: waBinary.Attrs{"v": "2", "type": "skmsg"}, Content: sealed2.SignedSerialize()}}})
-		if m := n.chat(t, id); m["mentions_her"] != c2.want {
-			t.Errorf("%q: mentions_her %v", c2.text, m["mentions_her"])
-		}
 	}
 	// her answer in the group: quoting it, sealed with her sender key, which Ada's device gets in its session
 	code, ans = n.ui(t, "POST", "/chat/send", `{"chat":"`+club.String()+`","text":"Dune.","reply_to":"G1"}`)

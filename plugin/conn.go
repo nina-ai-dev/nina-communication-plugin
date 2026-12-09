@@ -457,6 +457,7 @@ func (p *Plugin) onSuccess(now time.Time, n *Node) {
 	} // own number on the maintainer's Pixel, 2026-12-09: their messages were shown as Nina's
 	p.loadGroups()
 	p.mapModes()
+	p.tellNames()
 	p.say(Connected, "")
 	p.legacy("connected")
 	p.log("connected as a linked device of the number ending " + last4(p.me.User))

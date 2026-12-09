@@ -69,7 +69,7 @@ type settings struct {
 	Migrated bool     // linked by importing the old plugin's store
 	Keep     []string // the old plugin's keep setting: kept as read, never a filter (every message is told to her; her channel layer decides what she answers)
 	NCT      []byte   // the account's NCT salt (cstoken), when the old store had one
-	Owner    string   // the number's person's first name, as their own messages carry it: a group message naming them is hers
+	Owner    string   // the account's first name, as its own messages carry it: her one word in a group (her channel layer's names)
 }
 
 // Plugin is its state: bounded (caches cleared past their size, buffers made once).

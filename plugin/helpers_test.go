@@ -97,17 +97,3 @@ func TestItsSmallParts(t *testing.T) {
 		t.Error("clip cuts a rune")
 	}
 }
-
-// A name addresses her as a word of its own, case aside; never inside another word.
-func TestNamesAsAWord(t *testing.T) {
-	p := &Plugin{}
-	for text, want := range map[string]bool{"Hey Vlad, what time is it": true, "vlad?": true, "VLAD": true, "Vladimir said": false,
-		"ask @vlad": true, "novlad here": false, "": false, "Влад и Vlad": true} {
-		if got := p.names(text, "Vlad"); got != want {
-			t.Errorf("%q: %v", text, got)
-		}
-	}
-	if p.names("Hey Vlad", "") {
-		t.Error("no owner known: no name")
-	}
-}
