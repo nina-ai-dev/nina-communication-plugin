@@ -73,9 +73,10 @@ type settings struct {
 
 // Plugin is its state: bounded (caches cleared past their size, buffers made once).
 type Plugin struct {
-	toldN int    // messages given to her channel layer (recv.go: its log's line for each)
-	word0 string // her word on the last one
-	settling bool // linked, its first login and prekeys still to come: Nina kept running (settled)
+	toldN    int    // messages given to her channel layer (recv.go: its log's line for each)
+	word0    string // her word on the last one
+	keys0    string // the last message's fields (their names)
+	settling bool   // linked, its first login and prekeys still to come: Nina kept running (settled)
 	H        Host
 
 	set settings

@@ -248,6 +248,7 @@ func (p *Plugin) handleMessage(now time.Time, src source, encID JID, msg *J) {
 		}
 		msg = dsm.Get("message")
 	}
+	p.keys0 = strings.Join(msg.Keys, ",") // its fields' names (never their values): its line in her log
 	if pm := msg.Get("protocolMessage"); pm.Exists() {
 		if pm.Get("historySyncNotification").Exists() && src.fromMe {
 			// history is not read (her channel keeps what comes from now on): acknowledged, as whatsmeow does
@@ -497,7 +498,7 @@ func (p *Plugin) msgLog(src source, encs []*Node, told int) {
 	for _, e := range encs {
 		types = append(types, e.Attr("type"))
 	}
-	what := "nothing for her in it (a key, a receipt's, a reaction or a protocol message)"
+	what := "nothing for her in it (" + p.keys0 + ")"
 	switch {
 	case len(encs) == 0:
 		what = "nothing to read (for the phone)"
@@ -507,6 +508,6 @@ func (p *Plugin) msgLog(src source, encs []*Node, told int) {
 			what += ": " + p.word0
 		}
 	}
-	p.word0 = ""
+	p.word0, p.keys0 = "", ""
 	p.log(kind + " message (" + strings.Join(types, ",") + "): " + what)
 }
