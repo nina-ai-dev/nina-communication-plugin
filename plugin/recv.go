@@ -390,6 +390,9 @@ func (p *Plugin) tell(m chatMsg) {
 	if s.fromMe && !m.self {
 		b = jbool(b, "me", true) // the number's own words elsewhere (its phone): kept, never answered
 	}
+	if m.self {
+		b = jbool(b, "self", true) // the person's own chat with her: answered even with her switch off
+	}
 	b = append(b, '}')
 	p.out = b
 	k, err := p.H.ChatIn(b, p.word[:])

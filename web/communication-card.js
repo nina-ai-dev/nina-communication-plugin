@@ -3,17 +3,15 @@
 // the Android, so the cards should be the same"; her own built-in WhatsApp card, nina-cards.js nina-whatsapp-card, is
 // retired). Its WhatsApp: the state, the linked number (masked), "Link by code" (the phone number in, an 8-character
 // code out, with the steps on the phone), "Show QR instead", Unlink; the groups it is in, ticked for her screen (her
-// WhatsApp card there), with a filter, Save and "Read her groups again"; then her side of the channel, which is Nina's
-// (nina-live chat/, docs/design/channels.md): whom she answers and the chats she has seen there, each approved or not,
-// on her screen or not. It talks to the module through her panel (plugin_call to its /ui/…, which answers only whether
-// it failed: its state and groups come back as plugin events "whatsapp_state" and "whatsapp_groups"), to her channel
-// layer by her actions chat_state and chat_set (the plugin's "chat_state" events), and to her settings by her action
+// WhatsApp card there), with a filter, Save and "Read her groups again". Whom she answers is not chosen here (the
+// maintainer, 2026-12-09): the ticked groups are hers, and her answering switch is on her home card (nina-chat-card).
+// It talks to the module through her panel (plugin_call to its /ui/…, which answers only whether it failed: its state
+// and groups come back as plugin events "whatsapp_state" and "whatsapp_groups"), and to her settings by her action
 // whatsapp_show: the groups on her screen are her settings' (kept with them, given to the plugin at each start).
 await customElements.whenDefined("nina-chat-card"); // nina-cards.js loaded: window.Nina is there
 const { Base, api, stream } = window.Nina;
 const PLUGIN = "communication", CHANNEL = "whatsapp";
 const call = (path, body) => api("/api/do", { action: "plugin_call", arg: JSON.stringify({ plugin: PLUGIN, path, body: body || {} }) });
-const chatDo = (action, body) => api("/api/do", { action, arg: JSON.stringify({ channel: CHANNEL, ...(body || {}) }) });
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const when = (s) => s ? new Date(s * 1000).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : "";
 const SAYS = { unlinked: "not linked", linking: "linking…", connecting: "connecting…", connected: "connected", waiting: "waiting to connect again", logged_out: "logged out by the phone" };
@@ -37,10 +35,6 @@ function toggled(chosen, name, on) {
 class NinaCommunicationCard extends Base {
   get css() {
     return `
-      .chats { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; max-height: 40vh; overflow-y: auto; }
-      .c { display: flex; align-items: center; gap: 10px; background: rgba(0,0,0,.35); border-radius: 10px; padding: 6px 12px; }
-      .c .n { flex: 1; min-width: 0; } .c .n small { display: block; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .c.waiting { background: rgba(160,110,20,.45); } .c label { white-space: nowrap; font-size: .85em; }
       .row input.phone { flex: 1; } .msg { min-height: 1.2em; } .err { color: #f0a08a; }
       .code { font: 600 2.4em/1.2 ui-monospace, monospace; letter-spacing: .12em; text-align: center; margin: 8px 0; }
       .qr { display: block; margin: 8px auto; width: 240px; height: 240px; background: #fff; border-radius: 8px; padding: 8px; }
@@ -78,15 +72,8 @@ class NinaCommunicationCard extends Base {
         <div class="row"><label>Find</label><input class="filter" placeholder="a group's name"></div>
         <div class="list groups"></div>
         <div class="row"><button class="save">Save</button><button class="ghost refresh">Read her groups again</button><span class="note gmsg"></span></div>
-        <div class="note">Ticked groups appear on her WhatsApp card on her screen; her settings keep them.</div>
-      </div>
-      <h4>Whom she answers</h4>
-      <div class="row"><label>Answer</label><select class="answer">
-        <option value="named">direct messages, and in groups when named or replied to</option>
-        <option value="direct">direct messages only</option>
-        <option value="none">nobody (she keeps and reads them)</option></select></div>
-      <div class="row"><label>Any chat</label><input class="open" type="checkbox"><span class="note">answer every chat, not only those approved below</span></div>
-      <h4>Chats</h4><div class="chats"></div>`;
+        <div class="note">Ticked groups are hers: on her home card, and she answers there what names her. Whether she answers at all is her home card's switch.</div>
+      </div>`;
     const q = (x) => this.root.querySelector(x);
     q(".bycode").addEventListener("click", () => this.act("asking WhatsApp for a code…", () => call("/ui/link-code", { phone: q(".phone").value })));
     q(".byqr").addEventListener("click", () => this.act("connecting…", () => call("/ui/link-qr")));
@@ -102,8 +89,6 @@ class NinaCommunicationCard extends Base {
       this.reading = true; this.gsay("reading…");
       call("/ui/groups-refresh").then((r) => { if (r && r.error) { this.reading = false; this.gsay(r.error, true); } });
     });
-    q(".answer").addEventListener("change", () => this.act("", () => chatDo("chat_set", { answer: q(".answer").value })));
-    q(".open").addEventListener("change", () => this.act("", () => chatDo("chat_set", { open: q(".open").checked })));
   }
   getCardSize() { return 5; }
   async act(wait, f) {
@@ -123,14 +108,12 @@ class NinaCommunicationCard extends Base {
       if (e.ev !== "plugin" || e.plugin !== PLUGIN) return;
       if (e.event === "whatsapp_state") this.wa(e.data || e);
       if (e.event === "whatsapp_groups") this.took(e);
-      if (e.event === "chat_state") this.chats(e);
     });
     // every state comes as an event (whatsapp_state, whatsapp_groups): a plugin_call's answer is her own state, not the
     // module's; it is drawn only if it carries a state
     call("/ui/state").then((r) => { if (r && r.error) this.root.querySelector(".sub").textContent = "the WhatsApp plugin is not running: " + r.error; else if (r && r.state) this.wa(r); });
     call("/ui/groups");
     api("/api/state").then((s) => this.shownBy(s.facts?.settings?.whatsapp_show, false)).catch(() => {});
-    chatDo("chat_state");
   }
   // took: the plugin's groups and those it shows (null: her settings have not said: theirs, if they told)
   took(g) {
@@ -190,24 +173,6 @@ class NinaCommunicationCard extends Base {
     q(".connect").hidden = !(st.linked && st.state === "waiting" && !st.connected);
     q(".gsec").hidden = !st.linked;
   }
-  chats(st) {
-    const q = (x) => this.root.querySelector(x), set = st.settings || {};
-    q(".answer").value = set.answer || "named"; q(".open").checked = !!set.open;
-    const box = q(".chats"); box.replaceChildren();
-    if (!(st.chats || []).length) { box.innerHTML = `<div class="note">no chat yet: write to the number, or add it to a group</div>`; return; }
-    for (const c of st.chats) {
-      const d = document.createElement("div");
-      d.className = "c" + (c.approved ? "" : " waiting");
-      d.innerHTML = `<div class="n">${esc(c.name || c.chat)} <small>${c.kind === "group" ? "group" : "direct"} · ${esc(when(c.last))} · ${esc(c.last_from)}: ${esc(c.last_text)}</small></div>
-        <label><input type="checkbox" class="ap"${c.approved ? " checked" : ""}${set.open ? " disabled" : ""}> she answers</label>
-        <label><input type="checkbox" class="sh"${c.shown ? " checked" : ""}> on her screen</label>`;
-      d.querySelector(".ap").addEventListener("change", (ev) => this.act("", () => chatDo("chat_set", { approve: { [c.chat]: ev.target.checked } })));
-      // a group on her screen is her settings' (the groups above), a direct chat her channel layer's
-      d.querySelector(".sh").addEventListener("change", (ev) => c.kind === "group" && c.name
-        ? this.save(toggled(this.saved || [], c.name, ev.target.checked))
-        : this.act("", () => chatDo("chat_set", { show: { [c.chat]: ev.target.checked } })));
-      box.append(d);
-    }
-  }
+
 }
 customElements.define("nina-communication-card", NinaCommunicationCard);

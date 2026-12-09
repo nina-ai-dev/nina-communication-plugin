@@ -541,7 +541,7 @@ func TestLinkByCodeThenMessagesReconnectAndUnlink(t *testing.T) {
 	if s["number"] != "••••••••0001" || s["linked"] != true {
 		t.Errorf("its card: %v", s)
 	}
-	if !n.has("plugin_event", `"wa_status"`) || !n.has("chat_set", `"answer":"named"`) || !n.has("chat_set", `"names":"nina"`) {
+	if !n.has("plugin_event", `"wa_status"`) || !n.has("chat_set", `"answering":true`) || !n.has("chat_set", `"names":"nina"`) {
 		t.Errorf("its events and old settings: %v", n.tell)
 	}
 
@@ -597,7 +597,7 @@ func TestLinkByCodeThenMessagesReconnectAndUnlink(t *testing.T) {
 	c.Send(waBinary.Node{Tag: "message", Attrs: waBinary.Attrs{"from": herPN, "id": "S1", "t": "1700000003", "type": "text"},
 		Content: []waBinary.Node{ph.seal(t, &waE2E.Message{DeviceSentMessage: &waE2E.DeviceSentMessage{DestinationJID: proto.String(herPN.String()),
 			Message: &waE2E.Message{Conversation: proto.String("remind me at five")}}})}})
-	if m := n.chat(t, "S1"); m["chat"] != herPN.String() || m["chat_name"] != "self" || m["kind"] != "direct" || m["me"] != nil || m["text"] != "remind me at five" {
+	if m := n.chat(t, "S1"); m["chat"] != herPN.String() || m["chat_name"] != "self" || m["kind"] != "direct" || m["me"] != nil || m["self"] != true || m["text"] != "remind me at five" {
 		t.Errorf("her own chat's message: %v", m)
 	}
 	c.Expect(t, waitFor, "its receipt", func(x *waBinary.Node) bool {
