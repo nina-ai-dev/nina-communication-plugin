@@ -81,10 +81,13 @@ func (p *Plugin) onMessage(now time.Time, n *Node) {
 	}
 	src, ok := p.parseSource(n)
 	if !ok {
+		p.log("a message from a source it does not read: acknowledged")
 		p.ack(n)
 		return
 	}
 	encs := n.Children("enc")
+	told := p.toldN
+	defer func() { p.msgLog(src, encs, told) }()
 	if len(encs) == 0 {
 		p.ack(n) // unavailable (a view-once, or for the phone to send): nothing to read
 		return
@@ -409,7 +412,10 @@ func (p *Plugin) tell(m chatMsg) {
 		p.log("a message not given to her: " + err.Error())
 		return
 	}
-	_ = k
+	p.toldN++
+	if k > 0 {
+		p.word0 = string(p.word[:k])
+	}
 }
 
 // clip cuts text to n bytes, at a rune's start.
@@ -475,4 +481,32 @@ func (d *devList) list() []JID {
 		return nil
 	}
 	return d.devs
+}
+
+// msgLog: each message's line in her log (its kind, its encryptions, what became of it; never its words or who):
+// what a message that got no answer met (the maintainer's Pixel, 2026-12-09: messages sent, nothing in her log).
+func (p *Plugin) msgLog(src source, encs []*Node, told int) {
+	kind := "a direct"
+	switch {
+	case src.group:
+		kind = "a group"
+	case src.fromMe:
+		kind = "the number's own"
+	}
+	var types []string
+	for _, e := range encs {
+		types = append(types, e.Attr("type"))
+	}
+	what := "nothing for her in it (a key, a receipt's, a reaction or a protocol message)"
+	switch {
+	case len(encs) == 0:
+		what = "nothing to read (for the phone)"
+	case p.toldN > told:
+		what = "given to her"
+		if p.word0 != "" {
+			what += ": " + p.word0
+		}
+	}
+	p.word0 = ""
+	p.log(kind + " message (" + strings.Join(types, ",") + "): " + what)
 }

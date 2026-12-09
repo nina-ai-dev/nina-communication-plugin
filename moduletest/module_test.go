@@ -209,6 +209,18 @@ func (n *nina) chat(t *testing.T, id string) map[string]any {
 	return nil
 }
 
+// logged waits for a line in its log.
+func (n *nina) logged(t *testing.T, line string) {
+	t.Helper()
+	deadline := time.Now().Add(waitFor)
+	for !strings.Contains(n.logText(), line) {
+		if time.Now().After(deadline) {
+			t.Fatalf("its log has no %q:\n%s", line, n.logText())
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
 func child(n *waBinary.Node, tags ...string) *waBinary.Node {
 	for _, tag := range tags {
 		c, ok := n.GetOptionalChildByTag(tag)
@@ -551,6 +563,7 @@ func TestLinkByCodeThenMessagesReconnectAndUnlink(t *testing.T) {
 	c.Send(waBinary.Node{Tag: "message", Attrs: waBinary.Attrs{"from": adaPN, "sender_lid": adaLID, "id": "M1", "t": "1700000000",
 		"notify": "Ada", "type": "text"}, Content: []waBinary.Node{ada.seal(t, &waE2E.Message{Conversation: proto.String("are you there?")})}})
 	m := n.chat(t, "M1")
+	n.logged(t, "a direct message (pkmsg): given to her: answering") // never its words or who
 	if m["chat"] != adaPN.String() || m["kind"] != "direct" || m["text"] != "are you there?" || m["from"] != "Ada" || m["chat_name"] != "Ada" {
 		t.Errorf("her message: %v", m)
 	}
@@ -621,6 +634,7 @@ func TestLinkByCodeThenMessagesReconnectAndUnlink(t *testing.T) {
 			ada.seal(t, &waE2E.Message{SenderKeyDistributionMessage: &waE2E.SenderKeyDistributionMessage{GroupID: proto.String(club.String()), AxolotlSenderKeyDistributionMessage: skdm.Serialize()}}),
 			{Tag: "enc", Attrs: waBinary.Attrs{"v": "2", "type": "skmsg"}, Content: sealed.SignedSerialize()}}})
 	g := n.chat(t, "G1")
+	n.logged(t, "a group message (msg,skmsg): given to her: answering") // each message a line in her log: its kind, what became of it
 	if g["chat"] != club.String() || g["kind"] != "group" || g["mentions_her"] != true || g["chat_name"] != "Book club" || g["sender"] != adaPN.String() {
 		t.Errorf("the group's message: %v", g)
 	}
