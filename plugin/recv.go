@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 // source is who sent a message, where (whatsmeow's MessageSource).
@@ -311,6 +313,11 @@ func (p *Plugin) handleMessage(now time.Time, src source, encID JID, msg *J) {
 			}
 		}
 	}
+	if src.fromMe {
+		p.learnOwner(src.notify)
+	} else if src.group && p.names(text, p.set.Owner) {
+		m.mentionsHer = true // on the person's own number she is their secretary: a message naming them is hers to answer
+	} // (the maintainer, 2026-12-09: "Hey Vlad, what time is it" in the group went unanswered)
 	p.keepRecent(src, text)
 	if src.group {
 		p.withGroup(src.chat, func(g *group) {
@@ -498,4 +505,39 @@ func (p *Plugin) msgLog(src source, encs []*Node, told int) {
 	}
 	p.word0, p.keys0 = "", ""
 	p.log(kind + " message (" + strings.Join(types, ",") + "): " + what)
+}
+
+// learnOwner keeps the number's person's first name, from the name their own messages carry (theirs, typed on their
+// phone; on a number of hers, her own).
+func (p *Plugin) learnOwner(notify string) {
+	first := strings.TrimSpace(notify)
+	if i := strings.IndexFunc(first, unicode.IsSpace); i > 0 {
+		first = first[:i]
+	}
+	if len(first) < 2 || first == p.set.Owner {
+		return
+	}
+	p.set.Owner = first
+	p.save()
+}
+
+// names: whether text names name as a word of its own (case aside: "Hey Vlad," yes; "Vladimir" no).
+func (p *Plugin) names(text, name string) bool {
+	if name == "" {
+		return false
+	}
+	lt, ln := strings.ToLower(text), strings.ToLower(name)
+	for i := 0; ; {
+		k := strings.Index(lt[i:], ln)
+		if k < 0 {
+			return false
+		}
+		a, b := i+k, i+k+len(ln)
+		before, _ := utf8.DecodeLastRuneInString(lt[:a])
+		after, _ := utf8.DecodeRuneInString(lt[b:])
+		if (a == 0 || !unicode.IsLetter(before) && !unicode.IsDigit(before)) && (b == len(lt) || !unicode.IsLetter(after) && !unicode.IsDigit(after)) {
+			return true
+		}
+		i = a + 1
+	}
 }

@@ -69,6 +69,7 @@ type settings struct {
 	Migrated bool     // linked by importing the old plugin's store
 	Keep     []string // the old plugin's keep setting: kept as read, never a filter (every message is told to her; her channel layer decides what she answers)
 	NCT      []byte   // the account's NCT salt (cstoken), when the old store had one
+	Owner    string   // the number's person's first name, as their own messages carry it: a group message naming them is hers
 }
 
 // Plugin is its state: bounded (caches cleared past their size, buffers made once).
@@ -192,6 +193,7 @@ func (p *Plugin) load() error {
 		Server: c.Get("server").Str(), Root: c.Get("root").Str(), Version: c.Get("version").Str(),
 		Mapped: c.Get("mapped").Str() == "true", Migrated: c.Get("migrated").Str() == "true"}
 	s.NCT = c.Get("nct").Bytes()
+	s.Owner = c.Get("owner").Str()
 	for _, k := range c.Get("keep").Vals {
 		s.Keep = append(s.Keep, k.Str())
 	}
@@ -222,6 +224,9 @@ func (p *Plugin) save() {
 	b = jfield(b, "version", s.Version)
 	b = jbool(b, "mapped", s.Mapped)
 	b = jbool(b, "migrated", s.Migrated)
+	if s.Owner != "" {
+		b = jfield(b, "owner", s.Owner)
+	}
 	if len(s.NCT) > 0 {
 		b = jbytes(b, "nct", s.NCT)
 	}

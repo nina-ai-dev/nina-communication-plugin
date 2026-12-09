@@ -605,7 +605,7 @@ func TestLinkByCodeThenMessagesReconnectAndUnlink(t *testing.T) {
 	}
 
 	// the person writes in the number's own chat ("Message yourself") from the phone: hers to answer, with her prefix
-	c.Send(waBinary.Node{Tag: "message", Attrs: waBinary.Attrs{"from": herPN, "id": "S1", "t": "1700000003", "type": "text"},
+	c.Send(waBinary.Node{Tag: "message", Attrs: waBinary.Attrs{"from": herPN, "id": "S1", "t": "1700000003", "notify": "Grace Hopper", "type": "text"},
 		Content: []waBinary.Node{ph.seal(t, &waE2E.Message{DeviceSentMessage: &waE2E.DeviceSentMessage{DestinationJID: proto.String(herPN.String()),
 			Message: &waE2E.Message{Conversation: proto.String("remind me at five")}}})}})
 	if m := n.chat(t, "S1"); m["chat"] != herPN.String() || m["chat_name"] != "self" || m["kind"] != "direct" || m["me"] != nil || m["self"] != true || m["text"] != "remind me at five" {
@@ -648,6 +648,24 @@ func TestLinkByCodeThenMessagesReconnectAndUnlink(t *testing.T) {
 	n.logged(t, "a group message (msg,skmsg): given to her: answering") // each message a line in her log: its kind, what became of it
 	if g["chat"] != club.String() || g["kind"] != "group" || g["mentions_her"] != true || g["chat_name"] != "Book club" || g["sender"] != adaPN.String() {
 		t.Errorf("the group's message: %v", g)
+	}
+	// the number's person (Grace, as her own message named her): a group message naming them is hers (her secretary's);
+	// CONTROL: a word that only begins with the name is not
+	for id, c2 := range map[string]struct {
+		text string
+		want any
+	}{"G2": {"Hey Grace, what time is it?", true}, "G3": {"Graceland was fun", nil}} {
+		gm, _ := proto.Marshal(&waE2E.Message{Conversation: proto.String(c2.text)})
+		sealed2, err := groups.NewGroupCipher(gb, sk, ada.dev).Encrypt(ada.ctx, pad(gm))
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.Send(waBinary.Node{Tag: "message", Attrs: waBinary.Attrs{"from": club, "participant": adaLID, "participant_pn": adaPN,
+			"addressing_mode": "lid", "id": id, "t": "1700000002", "notify": "Ada", "type": "text"},
+			Content: []waBinary.Node{{Tag: "enc", Attrs: waBinary.Attrs{"v": "2", "type": "skmsg"}, Content: sealed2.SignedSerialize()}}})
+		if m := n.chat(t, id); m["mentions_her"] != c2.want {
+			t.Errorf("%q: mentions_her %v", c2.text, m["mentions_her"])
+		}
 	}
 	// her answer in the group: quoting it, sealed with her sender key, which Ada's device gets in its session
 	code, ans = n.ui(t, "POST", "/chat/send", `{"chat":"`+club.String()+`","text":"Dune.","reply_to":"G1"}`)
