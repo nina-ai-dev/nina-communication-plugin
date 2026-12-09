@@ -93,14 +93,6 @@ func TestItsSmallParts(t *testing.T) {
 			t.Errorf("seconds %s: %d", in, got)
 		}
 	}
-	p := &Plugin{}
-	if !p.keeps("anything", false) {
-		t.Error("no keep: all kept")
-	}
-	p.set.Keep = []string{"self", "Book club"}
-	if !p.keeps("self", true) || !p.keeps("book club", false) || p.keeps("Ada", false) {
-		t.Error("keep self and a group")
-	}
 	if clip("aé", 2) != "a" {
 		t.Error("clip cuts a rune")
 	}

@@ -230,9 +230,6 @@ func (p *Plugin) mapModes() {
 	for _, k := range cfg.Get("keep").Vals {
 		keep = append(keep, k.Str())
 	}
-	if mode == "self" && len(keep) == 0 {
-		keep = []string{"self"} // a person's own number: none of their other chats told to her unless named
-	}
 	p.set.Keep, p.set.Mapped = keep, true
 	p.save()
 	b := append([]byte(nil), `{"channel":"whatsapp"`...)

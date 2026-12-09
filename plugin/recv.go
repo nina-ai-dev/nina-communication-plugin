@@ -335,19 +335,6 @@ type chatMsg struct {
 	self, replyToHer, mentionsHer, forced bool
 }
 
-// keeps: whether a chat is told to her (its keep setting: "self", names, "all"; none: all).
-func (p *Plugin) keeps(name string, self bool) bool {
-	if len(p.set.Keep) == 0 {
-		return true
-	}
-	for _, k := range p.set.Keep {
-		if strings.EqualFold(k, "all") || self && strings.EqualFold(k, "self") || strings.EqualFold(k, name) {
-			return true
-		}
-	}
-	return false
-}
-
 // chatID is a chat's id on her channel layer: a group's JID, a person's number (else LID) without device.
 func (p *Plugin) chatID(j JID) string {
 	if j.IsGroup() {
@@ -373,9 +360,6 @@ func (p *Plugin) tell(m chatMsg) {
 	}
 	if name == "" {
 		name = p.asPN(s.chat).User
-	}
-	if !p.keeps(name, m.self) {
-		return
 	}
 	from := s.notify
 	if s.fromMe {

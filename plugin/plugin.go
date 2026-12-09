@@ -67,7 +67,7 @@ type settings struct {
 	Version  string   // WhatsApp Web's version, as last read
 	Mapped   bool     // the old plugin's answer mode carried onto her settings
 	Migrated bool     // linked by importing the old plugin's store
-	Keep     []string // the chats told to her ("self", names, "all"; none: all), from the old plugin's settings
+	Keep     []string // the old plugin's keep setting: kept as read, never a filter (every message is told to her; her channel layer decides what she answers)
 	NCT      []byte   // the account's NCT salt (cstoken), when the old store had one
 }
 
