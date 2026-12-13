@@ -14,6 +14,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"os/exec"
@@ -653,6 +654,15 @@ func TestLinkByCodeThenMessagesReconnectAndUnlink(t *testing.T) {
 	if g["chat"] != club.String() || g["kind"] != "group" || g["mentions_her"] != true || g["chat_name"] != "Book club" || g["sender"] != adaPN.String() {
 		t.Errorf("the group's message: %v", g)
 	}
+	// her book (nina-live chat/book.go): the group's members by their number and the name they write under; never
+	// itself. CONTROL: a group it is not in has no members to give.
+	if code, m := n.ui(t, "POST", "/chat/members", `{"group":"`+club.String()+`"}`); code != 200 ||
+		fmt.Sprint(m["members"]) != "[map[id:"+adaPN.String()+" name:Ada]]" {
+		t.Errorf("the group's members: %d %v", code, m)
+	}
+	if code, m := n.ui(t, "POST", "/chat/members", `{"group":"120300000000000009@g.us"}`); code != 400 || m["error"] == nil {
+		t.Errorf("CONTROL: the members of a group it is not in: %d %v", code, m)
+	}
 	// her answer in the group: quoting it, sealed with her sender key, which Ada's device gets in its session
 	code, ans = n.ui(t, "POST", "/chat/send", `{"chat":"`+club.String()+`","text":"Dune.","reply_to":"G1"}`)
 	if code != 200 {
@@ -708,6 +718,9 @@ func TestLinkByCodeThenMessagesReconnectAndUnlink(t *testing.T) {
 		t.Fatalf("unlink: %v", s)
 	}
 	n.until(t, "unlinked", func(s map[string]any) bool { return s["state"] == "unlinked" && s["linked"] == false })
+	if code, m := n.ui(t, "POST", "/chat/members", `{"group":"`+club.String()+`"}`); code != 400 {
+		t.Errorf("after unlink, its groups' members still given: %d %v", code, m)
+	}
 	srv.Mu.Lock()
 	removed := append([]string(nil), srv.Removed...)
 	srv.Mu.Unlock()

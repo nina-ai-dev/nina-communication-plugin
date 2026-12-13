@@ -110,7 +110,8 @@ type Plugin struct {
 	devices map[string]*devList
 	recent  []sent // the last messages, to quote in an answer
 	retries map[string]int
-	showing []string // the groups her settings show (names), as she last said
+	showing []string          // the groups her settings show (names), as she last said
+	names   map[string]string // a person's id on her channel layer → the name they write under, as their messages tell (memory only)
 
 	// the WhatsApp Web version request
 	verReq uint32

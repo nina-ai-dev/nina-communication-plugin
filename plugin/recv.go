@@ -316,6 +316,7 @@ func (p *Plugin) handleMessage(now time.Time, src source, encID JID, msg *J) {
 		p.learnOwner(src.notify)
 	}
 	p.keepRecent(src, text)
+	p.named(src)
 	if src.group {
 		p.withGroup(src.chat, func(g *group) {
 			if g != nil {
@@ -423,6 +424,19 @@ func clip(s string, n int) string {
 }
 
 // keepRecent keeps the last messages, to quote one in her answer.
+// named keeps the name a person writes under (their push name), for her book of the members of her groups
+// (/chat/members). In memory only, bounded; never its own account's.
+func (p *Plugin) named(src source) {
+	n := strings.TrimSpace(src.notify)
+	if src.fromMe || n == "" || src.sender.User == "" || p.mine(src.sender) {
+		return
+	}
+	if p.names == nil || len(p.names) >= 1024 {
+		p.names = map[string]string{}
+	}
+	p.names[p.chatID(src.sender)] = clip(n, 256)
+}
+
 func (p *Plugin) keepRecent(src source, text string) {
 	if len(p.recent) >= 64 {
 		p.recent = append(p.recent[:0], p.recent[32:]...)

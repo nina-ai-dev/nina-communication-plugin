@@ -483,6 +483,7 @@ func (p *Plugin) forget() {
 	p.set = keep
 	p.me, p.lid = JID{}, JID{}
 	p.groups, p.devices, p.retries = map[string]*group{}, map[string]*devList{}, map[string]int{}
+	p.names = nil // the names its messages told: forgotten with the account
 	p.recent, p.jobs, p.showing = nil, nil, nil
 	p.save()
 }

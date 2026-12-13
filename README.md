@@ -15,7 +15,7 @@ machine; Nina does the rest:
 | the Signal protocol and its store: identity, prekeys, sessions, sender keys (`signal_*`) | which device to seal for, bundles fetched, prekeys uploaded and topped up, retries |
 | held keys (its Noise key, a link's ephemeral key), X25519, XEdDSA, HKDF, PBKDF2, AES | linking by code and by QR, the account's signature checked, its device identity signed |
 | protobuf from schemas (`proto_*`), its own small store (`kv_*`) | the pruned WhatsApp schemas (`plugin/schema.go`), numbers' LIDs |
-| her channel layer (`chat/`): whom she answers, throttling, the messages kept, `chat_read`, her screens | a message decrypted and told (`chat_in`), her answer sent (`/chat/send`), typing (`/chat/typing`) |
+| her channel layer (`chat/`): whom she answers, throttling, the messages kept, `chat_read`, her screens | a message decrypted and told (`chat_in`), her answer sent (`/chat/send`), typing (`/chat/typing`), a chosen group's members for her book (`/chat/members`) |
 
 No private key ever enters the module: its keys are Nina's, held by name.
 

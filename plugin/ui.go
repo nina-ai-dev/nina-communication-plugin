@@ -23,6 +23,8 @@ func (p *Plugin) UI(method, path string, body []byte) (int, []byte) {
 			return failed(err)
 		}
 		return 200, append(jfield([]byte{'{'}, "id", id), '}')
+	case "/chat/members": // her book (nina-live chat/book.go): a group's members, the names they write under
+		return p.members(a.Get("group").Str())
 	case "/chat/typing":
 		p.Typing(a.Get("chat").Str()) // a typing sign is never worth a failure
 		return 200, []byte("{}")
@@ -89,6 +91,28 @@ func (p *Plugin) UI(method, path string, body []byte) (int, []byte) {
 		return 200, []byte("{}")
 	}
 	return 404, append(jfield([]byte{'{'}, "error", "no such route: "+method+" "+path), '}')
+}
+
+// members: a group's members as its last read gave them (its groups are read at login and on "Read her groups
+// again"), each by their id on her channel layer (their number, else their LID) and the name they write under, as
+// their messages told it ("" none yet); never its own account. Not read yet: an error (her book then takes who wrote).
+func (p *Plugin) members(id string) (int, []byte) {
+	g := p.groups[id]
+	if g == nil {
+		return failed(errors.New("its members are not read: not one of its groups, or its groups not read yet"))
+	}
+	b := append(jkey([]byte{'{'}, "members"), '[')
+	for _, m := range g.members {
+		if p.mine(m) {
+			continue
+		}
+		if b[len(b)-1] == '}' {
+			b = append(b, ',')
+		}
+		who := p.chatID(m)
+		b = append(jfield(jfield(append(b, '{'), "id", who), "name", p.names[who]), '}')
+	}
+	return 200, append(b, ']', '}')
 }
 
 func failed(err error) (int, []byte) {
