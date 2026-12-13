@@ -5,12 +5,15 @@
 name: communication             # the same name as the process plugin it replaces (0.2.x): the same data folder
 kind: endpoints                 # a channel, no Metis domain of its own
 category: services/messaging
-version: 0.5.0
+version: 0.5.1
 line: "WhatsApp for her: on your number (as your secretary) or on her own; she answers direct messages, and in the groups you choose when named, while her switch on the home card is on"
 module:                         # a WASM module in Nina's own process, on her contract (nina-live wasmplug/ABI.md): her
   wasm: nina-communication.wasm # socket (Noise, the binary codec), Signal store, held keys, protobuf and chat_in; its
                                 # release carries nina-communication.wasm (and nina-whatsapp-export, to migrate 0.2.x)
   channel: whatsapp             # on her channel layer: chat_in to her, her answers to its /chat/send; her settings'
   channel_title: WhatsApp       # groups on her screen (whatsapp_show) reach its /whatsapp/… routes
+provides:                       # Nina's skills it provides (nina-live app/skills.go)
+  contacts: [find, read]        # her WhatsApp book for her contacts facility (nina-live app/contacts.go): the members of
+                                # the groups the person chose (/chat/members), and those groups; kept by her channel layer
 web: web/cards.json             # nina-communication-card: her one WhatsApp card on Settings, a desktop's and a phone's (link by
                                 # code or QR, unlink, the groups on her screen, whom she answers, chats)

@@ -9,3 +9,4 @@ entities:
   message: {class: statement}
 provides:
   channel: [person, group, statement]
+  contacts: [person, group]     # her WhatsApp book (nina-live chat/book.go): members of her chosen groups, and the groups
