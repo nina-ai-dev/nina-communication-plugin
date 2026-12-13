@@ -14,6 +14,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -62,10 +63,12 @@ type Server struct {
 	LIDs     map[string]string   // a number (user) → its LID (user)
 	Bundles  map[string]*Bundle  // a device (JID text) → its bundle
 	Groups   map[string]*Group
-	Uploaded *Bundle  // the module's keys, as it registered and uploaded them
-	Prekeys  []Prekey // its uploaded one-time prekeys, unused
-	Seen     []string // every node's tag and its first child's (or xmlns), in order: "iq/count"
-	Removed  []string // devices removed (remove-companion-device)
+	Uploaded *Bundle         // the module's keys, as it registered and uploaded them
+	Prekeys  []Prekey        // its uploaded one-time prekeys, unused
+	Seen     []string        // every node's tag and its first child's (or xmlns), in order: "iq/count"
+	Removed  []string        // devices removed (remove-companion-device)
+	Private  map[string]bool // people (non-AD JID text) whose privacy settings refuse being added to a group
+	Created  []*Group        // groups made (w:g2 create), in order
 
 	t     testing.TB
 	srv   *httptest.Server
@@ -83,7 +86,7 @@ type Prekey struct {
 // New starts a fake server.
 func New(t testing.TB) *Server {
 	s := &Server{t: t, Devices: map[string][]uint16{}, LIDs: map[string]string{}, Bundles: map[string]*Bundle{},
-		Groups: map[string]*Group{}, conns: make(chan *Conn, 8)}
+		Groups: map[string]*Group{}, Private: map[string]bool{}, conns: make(chan *Conn, 8)}
 	s.root, _ = ecc.GenerateKeyPair()
 	s.inter, _ = ecc.GenerateKeyPair()
 	rp := s.root.PublicKey().PublicKey()
@@ -453,6 +456,32 @@ func (s *Server) routine(c *Conn, n *waBinary.Node) bool {
 			return true
 		}
 		c.Result(n, groupNode(g))
+	case xmlns == "w:g2" && typ == "set" && first == "create": // a group made, as WhatsApp answers whatsmeow's CreateGroup
+		g := &Group{JID: types.NewJID(fmt.Sprintf("1203000000000%05d", len(s.Created)+100), types.GroupServer), Subject: fmt.Sprint(kids[0].Attrs["subject"])}
+		var ps []waBinary.Node
+		for _, p := range kids[0].GetChildren() {
+			j, _ := p.Attrs["jid"].(types.JID)
+			a := waBinary.Attrs{"jid": j}
+			if s.Private[j.ToNonAD().String()] {
+				a["error"] = "403"
+				ps = append(ps, waBinary.Node{Tag: "participant", Attrs: a, Content: []waBinary.Node{{Tag: "add_request",
+					Attrs: waBinary.Attrs{"code": "AR1", "expiration": "1900000000"}}}})
+				continue
+			}
+			g.Members = append(g.Members, j)
+			ps = append(ps, waBinary.Node{Tag: "participant", Attrs: a})
+		}
+		s.Created = append(s.Created, g)
+		s.Groups[g.JID.String()] = g
+		c.Result(n, waBinary.Node{Tag: "group", Attrs: waBinary.Attrs{"id": g.JID.User, "subject": g.Subject}, Content: ps})
+	case xmlns == "w:g2" && typ == "get" && first == "invite":
+		to, _ := n.Attrs["to"].(types.JID)
+		if s.Groups[to.String()] == nil {
+			c.Send(waBinary.Node{Tag: "iq", Attrs: waBinary.Attrs{"id": n.Attrs["id"], "type": "error", "from": to},
+				Content: []waBinary.Node{{Tag: "error", Attrs: waBinary.Attrs{"code": "404", "text": "item-not-found"}}}})
+			return true
+		}
+		c.Result(n, waBinary.Node{Tag: "invite", Attrs: waBinary.Attrs{"code": "INV" + to.User}})
 	case xmlns == "w:g2" && first == "participating":
 		var gs []waBinary.Node
 		for _, g := range s.Groups {

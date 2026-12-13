@@ -25,6 +25,14 @@ func (p *Plugin) UI(method, path string, body []byte) (int, []byte) {
 		return 200, append(jfield([]byte{'{'}, "id", id), '}')
 	case "/chat/members": // her book (nina-live chat/book.go): a group's members, the names they write under
 		return p.members(a.Get("group").Str())
+	case "/chat/group-create": // a group she makes (group.go): after her rules and the person's yes, people of her book
+		var ms []string
+		for _, v := range a.Get("members").Vals {
+			ms = append(ms, v.Str())
+		}
+		return p.groupCreate(a.Get("subject").Str(), ms)
+	case "/chat/group": // the group being made, by its key: pending, made, failed
+		return p.groupState(a.Get("key").Str())
 	case "/chat/typing":
 		p.Typing(a.Get("chat").Str()) // a typing sign is never worth a failure
 		return 200, []byte("{}")

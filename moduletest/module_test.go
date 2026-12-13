@@ -941,3 +941,59 @@ func TestItsGroupsOnHerScreen(t *testing.T) {
 		t.Errorf("her settings' info: %v", m)
 	}
 }
+
+// A group she makes (nina-live asks only after her rules and the person's yes, naming people of her book): made with
+// them, her own account not listed among them; one whose privacy settings refuse it is named, with the group's invite
+// link for them. Nothing before it is connected; no subject, or more than 20 people, refused. CONTROL: a key it never
+// gave has no group.
+func TestAGroupSheMakes(t *testing.T) {
+	srv := fakewa.New(t)
+	cy := types.NewJID("100000000003", types.DefaultUserServer)
+	srv.Mu.Lock()
+	srv.Devices[herLID.String()] = []uint16{0, uint16(herDev)}
+	srv.Private[cy.String()] = true
+	srv.Mu.Unlock()
+	n := load(t, srv, t.TempDir(), nil)
+	if code, m := n.ui(t, "POST", "/chat/group-create", `{"subject":"Picnic","members":["`+adaPN.String()+`"]}`); code != 400 {
+		t.Errorf("a group made before it is connected: %d %v", code, m)
+	}
+	linkByCode(t, srv, n)
+	many := `"` + adaPN.String() + `"` + strings.Repeat(`,"`+adaPN.String()+`"`, 20)
+	for _, body := range []string{`{"subject":"","members":["` + adaPN.String() + `"]}`, `{"subject":"Picnic","members":[]}`,
+		`{"subject":"Picnic","members":[` + many + `]}`, `{"subject":"Picnic","members":["` + club.String() + `"]}`} {
+		if code, m := n.ui(t, "POST", "/chat/group-create", body); code != 400 {
+			t.Errorf("refused: %s: %d %v", body, code, m)
+		}
+	}
+	code, m := n.ui(t, "POST", "/chat/group-create", `{"subject":"Picnic","members":["`+adaPN.String()+`","`+cy.String()+`","`+herPN.String()+`"]}`)
+	key, _ := m["key"].(string)
+	if code != 200 || key == "" {
+		t.Fatalf("a group asked for: %d %v", code, m)
+	}
+	var st map[string]any
+	deadline := time.Now().Add(waitFor)
+	for {
+		_, st = n.ui(t, "POST", "/chat/group", `{"key":"`+key+`"}`)
+		if st["state"] != "pending" || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(30 * time.Millisecond)
+	}
+	srv.Mu.Lock()
+	created := append([]*fakewa.Group(nil), srv.Created...)
+	srv.Mu.Unlock()
+	if len(created) != 1 || created[0].Subject != "Picnic" || len(created[0].Members) != 1 || created[0].Members[0] != adaPN {
+		t.Fatalf("the group made on the server: %+v", created)
+	}
+	g := created[0].JID.String()
+	if st["state"] != "made" || st["group"] != g || fmt.Sprint(st["added"]) != "["+adaPN.String()+"]" ||
+		fmt.Sprint(st["refused"]) != "["+cy.String()+"]" || st["link"] != "https://chat.whatsapp.com/INV"+created[0].JID.User {
+		t.Errorf("the group made: %v", st)
+	}
+	if code, m := n.ui(t, "POST", "/chat/members", `{"group":"`+g+`"}`); code != 200 || fmt.Sprint(m["members"]) != "[map[id:"+adaPN.String()+" name:]]" {
+		t.Errorf("its members, known at once: %d %v", code, m)
+	}
+	if code, m := n.ui(t, "POST", "/chat/group", `{"key":"nokey"}`); code != 400 {
+		t.Errorf("CONTROL: a key it never gave: %d %v", code, m)
+	}
+}
