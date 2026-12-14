@@ -520,7 +520,7 @@ func (p *Plugin) msgLog(src source, encs []*Node, told int) {
 
 // learnOwner keeps the account's first name, from the name its own messages carry, and makes it the one word that
 // addresses her in a group (her channel layer's names): the maintainer, 2026-12-09: she answers only the name of the
-// account she is on ("Vlad" on his number, as his secretary; "Nina" on hers), never a fixed "nina", so two Ninas in
+// account she is on ("Mara" on his number, as his secretary; "Nina" on hers), never a fixed "nina", so two Ninas in
 // one group do not both answer.
 func (p *Plugin) learnOwner(notify string) {
 	first := strings.TrimSpace(notify)
