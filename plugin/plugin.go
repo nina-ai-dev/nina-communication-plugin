@@ -86,6 +86,8 @@ type Plugin struct {
 
 	state string
 	why   string
+	check selfCheck // health.go
+	lost  time.Time // linked and not connected since (zero: connected, or not linked)
 
 	// the connection
 	sock      uint32 // its socket (0 none)
@@ -250,6 +252,7 @@ func (p *Plugin) save() {
 
 // Tick: connect when due, keep the connection alive, end what timed out.
 func (p *Plugin) Tick(now time.Time) {
+	p.judge(now)
 	for id, w := range p.pending {
 		if now.After(w.deadline) {
 			delete(p.pending, id)
