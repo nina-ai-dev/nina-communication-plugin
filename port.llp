@@ -1,0 +1,14 @@
+% nina-communication-plugin (WhatsApp) in her ontology's terms (nina-live skills/nina/plugin-writing 4d): its port,
+% checked by the compiler against her classes; port.rows is generated from it by nina-narratives ontology/ports.py
+% --write. It replaces ontology.yaml. It is a channel and has no tools of its own: what a message in means to her,
+% and sending as a deed, wait for the bridge's scope (nina-narratives ontology/COMMUNICATION-BRIDGE.md). This names the
+% classes its channel is about.
+catalog communication_port 1.
+include "ontology/port/terms.llp".
+
+type communication_notion < notion {contact group message}.
+stands_for(contact, exact, person). stands_for(group, exact, group). stands_for(message, exact, statement).
+
+type communication_skill < skill {channel contacts}.
+provides(channel, person). provides(channel, group). provides(channel, statement).
+provides(contacts, person). provides(contacts, group).   % her WhatsApp book (nina-live chat/book.go): members of her chosen groups, and the groups
