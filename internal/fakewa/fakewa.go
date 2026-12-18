@@ -307,6 +307,23 @@ func (c *Conn) Expect(t testing.TB, wait time.Duration, what string, match func(
 	}
 }
 
+// Never: no node that matches comes in d (other nodes are let go).
+func (c *Conn) Never(t testing.TB, d time.Duration, what string, match func(*waBinary.Node) bool) {
+	t.Helper()
+	deadline := time.After(d)
+	for {
+		select {
+		case n := <-c.in:
+			if match(n) {
+				t.Errorf("fakewa: %s came: %s", what, n.String())
+				return
+			}
+		case <-deadline:
+			return
+		}
+	}
+}
+
 // Quiet: no node (besides routine ones) comes in d.
 func (c *Conn) Quiet(t testing.TB, d time.Duration) {
 	t.Helper()
