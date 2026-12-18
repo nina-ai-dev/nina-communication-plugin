@@ -73,6 +73,10 @@ type settings struct {
 	// OwnerName: the account's whole name, as its own messages carry it: the name her messages carry (her channel
 	// layer's account), whoever stands in for her
 	OwnerName string
+	// OwnerPhone: the person's own number, as they gave it on its card ("Your own number"; never guessed, "" no
+	// one): her channel layer's owner, whose own direct words alone are heard as theirs (nina-live chat
+	// Settings.Owner; nina-controller on s-d94b4fc0, 2026-12-18)
+	OwnerPhone string
 }
 
 // Plugin is its state: bounded (caches cleared past their size, buffers made once).
@@ -202,6 +206,7 @@ func (p *Plugin) load() error {
 	s.NCT = c.Get("nct").Bytes()
 	s.Owner = c.Get("owner").Str()
 	s.OwnerName = c.Get("owner_name").Str()
+	s.OwnerPhone = c.Get("owner_phone").Str()
 	for _, k := range c.Get("keep").Vals {
 		s.Keep = append(s.Keep, k.Str())
 	}
@@ -237,6 +242,9 @@ func (p *Plugin) save() {
 	}
 	if s.OwnerName != "" {
 		b = jfield(b, "owner_name", s.OwnerName)
+	}
+	if s.OwnerPhone != "" {
+		b = jfield(b, "owner_phone", s.OwnerPhone)
 	}
 	if len(s.NCT) > 0 {
 		b = jbytes(b, "nct", s.NCT)
@@ -310,6 +318,9 @@ func (p *Plugin) State() []byte {
 	if p.linked() {
 		b = jfield(b, "number", mask(p.me.User))
 		b = jfield(b, "name", p.set.PushName)
+	}
+	if p.set.OwnerPhone != "" {
+		b = jfield(b, "owner", mask(p.set.OwnerPhone))
 	}
 	b = jfield(b, "error", p.why)
 	if p.link.mode != "" {

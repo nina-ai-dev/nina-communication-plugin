@@ -65,6 +65,8 @@ class NinaCommunicationCard extends Base {
       <div class="linked" hidden>
         <div class="row"><label>Number</label><span class="number"></span></div>
         <div class="row"><button class="ghost connect" hidden>Connect</button><button class="ghost unlink">Unlink</button><span class="note">removes this device from the number and forgets its keys</span></div>
+        <div class="row"><label>Your own number</label><input class="ownnum" type="tel" autocomplete="off" placeholder="+49 151 …"><button class="ghost ownsave">Save</button></div>
+        <div class="note ownnote">Only what you write her yourself, directly from this number, is yours: what she does for you there goes at once. Everyone else, and every group, is asked first. Empty: no one's.</div>
       </div>
       <div class="note msg sm"></div>
       <div class="gsec" hidden>
@@ -79,6 +81,7 @@ class NinaCommunicationCard extends Base {
     q(".byqr").addEventListener("click", () => this.act("connecting…", () => call("/ui/link-qr")));
     q(".cancel").addEventListener("click", () => this.act("", () => call("/ui/cancel")));
     q(".connect").addEventListener("click", () => this.act("connecting…", () => call("/ui/connect")));
+    q(".ownsave").addEventListener("click", () => this.act("saving your number…", () => call("/ui/owner", { phone: q(".ownnum").value })).then(() => { q(".ownnum").value = ""; }));
     q(".unlink").addEventListener("click", () => {
       if (confirm("Unlink WhatsApp? This device is removed from the number; linking again makes a new one.")) this.act("unlinking…", () => call("/ui/unlink"));
     });
@@ -172,6 +175,7 @@ class NinaCommunicationCard extends Base {
     q(".number").textContent = st.number ? `${st.number}${st.name ? " (" + st.name + ")" : ""}` : "";
     q(".connect").hidden = !(st.linked && st.state === "waiting" && !st.connected);
     q(".gsec").hidden = !st.linked;
+    q(".ownnum").placeholder = st.owner ? `yours: ${st.owner} (empty and Save: no one's)` : "+49 151 … (none yet: no one's)";
   }
 
 }

@@ -458,6 +458,9 @@ func (p *Plugin) onSuccess(now time.Time, n *Node) {
 	p.loadGroups()
 	p.mapModes()
 	p.tellNames()
+	if p.set.OwnerPhone != "" { // the card's own number, given again (her settings may have lost it); none: hers stay
+		p.tellOwner()
+	}
 	p.say(Connected, "")
 	p.legacy("connected")
 	p.log("connected as a linked device of the number ending " + last4(p.me.User))

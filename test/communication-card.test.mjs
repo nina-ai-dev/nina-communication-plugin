@@ -42,6 +42,14 @@ test("its groups from the module's own routes, the groups shown into her setting
   assert.match(src, /Read her groups again/);
 });
 
+test("the person's own number: typed on the card, kept by the module, shown masked, never guessed", () => {
+  // nina-controller on s-d94b4fc0, 2026-12-18: the owner whose own direct words alone are heard as theirs
+  assert.match(src, /call\("\/ui\/owner", \{ phone: q\("\.ownnum"\)\.value \}\)/, "Save: the number as typed");
+  assert.match(ui, /case "\/ui\/owner":/, "the module answers /ui/owner");
+  assert.match(src, /st\.owner \?/, "the state's owner (masked by the module) drawn");
+  assert.match(src, /Your own number/);
+});
+
 test("it waits for her cards' script by a card that stays (not the retired nina-whatsapp-card)", () => {
   assert.match(src, /^await customElements\.whenDefined\("nina-chat-card"\)/m);
   assert.doesNotMatch(src, /whenDefined\("nina-whatsapp-card"\)/);

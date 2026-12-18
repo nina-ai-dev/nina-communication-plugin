@@ -259,3 +259,51 @@ func TestAnAnswerAcrossAReconnectGoesOnce(t *testing.T) {
 	}
 	c2.Never(t, 2*time.Second, "her answer again", func(x *waBinary.Node) bool { return x.Tag == "message" && x.Attrs["id"] == ans["id"] })
 }
+
+// TestTheOwnersNumberIsTheirsToGive: the person's own number, as typed on its card ("Your own number"), is her channel
+// layer's owner: the chat of that number, which Ada's direct messages are given under (by her number, also when they
+// come by LID). Never guessed: before it is given no owner is told; a number not a number is refused and changes
+// nothing (CONTROL); empty is no one. Its state shows it masked. (nina-controller on s-d94b4fc0, 2026-12-18.)
+func TestTheOwnersNumberIsTheirsToGive(t *testing.T) {
+	_, n, c, _, ada := withAda(t)
+	if n.has("chat_set", `"owner"`) {
+		t.Fatalf("an owner told before one was given: %v", n.tell)
+	}
+	if code, m := n.ui(t, "POST", "/ui/owner", `{"phone":"+1000 0000-0002"}`); code != 200 {
+		t.Fatalf("/ui/owner: %d %v", code, m)
+	}
+	own := `"owner":"` + adaPN.User + `@s.whatsapp.net"`
+	if !n.has("chat_set", own) {
+		t.Fatalf("the owner not told as Ada's number's chat: %v", n.tell)
+	}
+	if _, m := n.ui(t, "GET", "/ui/state", ""); m["owner"] != mask(adaPN.User) {
+		t.Errorf("its state's owner: %v, want masked %q", m["owner"], mask(adaPN.User))
+	}
+	c.Send(fromAda(t, ada, "OW1", &waE2E.Message{Conversation: proto.String("book it")}))
+	if g := n.chat(t, "OW1"); g["chat"] != adaPN.User+"@s.whatsapp.net" {
+		t.Errorf("Ada's direct message under %v, not the owner's chat", g["chat"])
+	}
+	n.mu.Lock()
+	told := len(n.tell)
+	n.mu.Unlock()
+	for _, bad := range []string{"call me", "12345", "+0049 151", "1234567890123456"} { // CONTROL
+		if code, _ := n.ui(t, "POST", "/ui/owner", `{"phone":"`+bad+`"}`); code != 400 {
+			t.Errorf("%q taken as a number", bad)
+		}
+	}
+	n.mu.Lock()
+	for _, l := range n.tell[told:] {
+		if strings.HasPrefix(l, "chat_set ") && strings.Contains(l, `"owner"`) {
+			t.Errorf("CONTROL: a refused number changed the owner: %s", l)
+		}
+	}
+	n.mu.Unlock()
+	if code, _ := n.ui(t, "POST", "/ui/owner", `{"phone":""}`); code != 200 || !n.has("chat_set", `"owner":""`) {
+		t.Errorf("empty: no one, not told: %v", n.tell)
+	}
+	if _, m := n.ui(t, "GET", "/ui/state", ""); m["owner"] != nil {
+		t.Errorf("its state's owner after empty: %v", m["owner"])
+	}
+}
+
+func mask(n string) string { return strings.Repeat("•", len(n)-4) + n[len(n)-4:] }

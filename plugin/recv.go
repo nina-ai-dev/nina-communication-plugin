@@ -5,6 +5,7 @@
 package plugin
 
 import (
+	"errors"
 	"strconv"
 	"strings"
 	"time"
@@ -544,6 +545,44 @@ func (p *Plugin) accountName() string {
 		return p.set.OwnerName
 	}
 	return p.set.PushName
+}
+
+// setOwner keeps the person's own number as they gave it (digits, its country code first; spaces, dashes, brackets
+// and a leading + or 00 dropped; "" no one) and tells her channel layer its chat (their number's), never a guess.
+func (p *Plugin) setOwner(phone string) error {
+	d := strings.Map(func(r rune) rune {
+		switch r {
+		case ' ', '-', '(', ')', '.', '+':
+			return -1
+		}
+		return r
+	}, strings.TrimSpace(phone))
+	d = strings.TrimPrefix(d, "00")
+	if d != "" && (len(d) < 7 || len(d) > 15 || strings.Trim(d, "0123456789") != "" || d[0] == '0') {
+		return errors.New("not a number: its country code and number, as +49 151 …")
+	}
+	p.set.OwnerPhone = d
+	p.save()
+	p.tellOwner()
+	p.event()
+	return nil
+}
+
+// tellOwner: her channel layer's owner, the chat of the person's own number ("" no one); its LID learnt, so their
+// messages by LID are by their number (chatID).
+func (p *Plugin) tellOwner() {
+	id := ""
+	if p.set.OwnerPhone != "" {
+		pn := JID{User: p.set.OwnerPhone, Server: SrvUser}
+		id = pn.String()
+		if p.loggedIn {
+			p.lidFor(pn, func(JID) {})
+		}
+	}
+	b := append(jfield(append([]byte(nil), `{"channel":"whatsapp"`...), "owner", id), '}')
+	if err := p.H.Tell("chat_set", b); err != nil {
+		p.log("the owner not given to her: " + err.Error())
+	}
 }
 
 // tellNames: the account's first name, her channel layer's word for her in a group, and its whole name, the one her

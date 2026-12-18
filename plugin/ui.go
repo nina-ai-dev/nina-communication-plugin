@@ -68,6 +68,11 @@ func (p *Plugin) UI(method, path string, body []byte) (int, []byte) {
 			return failed(err)
 		}
 		return ok()
+	case "/ui/owner": // its card's "Your own number": the person's own, as they type it ("" no one)
+		if err := p.setOwner(a.Get("phone").Str()); err != nil {
+			return failed(err)
+		}
+		return ok()
 	case "/ui/connect":
 		p.stopped, p.backoff, p.due = false, 0, p.H.Now()
 		return ok()
