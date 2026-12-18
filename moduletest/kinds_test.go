@@ -183,6 +183,16 @@ func TestEachKindOfMessageAsHerChannelGetsIt(t *testing.T) {
 	c.Send(waBinary.Node{Tag: "message", Attrs: waBinary.Attrs{"from": herPN, "id": "O1", "t": "1700000005", "notify": "Grace Hopper", "type": "text"},
 		Content: []waBinary.Node{ph.seal(t, &waE2E.Message{DeviceSentMessage: &waE2E.DeviceSentMessage{DestinationJID: proto.String(adaPN.String()),
 			Message: &waE2E.Message{Conversation: proto.String("see you at six")}}})}})
+	// the account's whole name, as its own messages carry it: the name her messages carry (nina-live chat Settings.Account;
+	// the user, 2026-12-18: a persona never renames the account). CONTROL: Ada's name never is.
+	defer func() {
+		if !n.has("chat_set", `"account":"Grace Hopper"`) {
+			t.Errorf("the account's name not given to her channel layer: %v", n.tell)
+		}
+		if n.has("chat_set", `"account":"Ada"`) {
+			t.Errorf("CONTROL: Ada's name given as the account's: %v", n.tell)
+		}
+	}()
 	if m := n.chat(t, "O1"); m["me"] != true || m["chat"] != adaPN.String() || m["text"] != "see you at six" || m["self"] != nil {
 		t.Errorf("the number's own words to Ada from its phone: %v", m)
 	}

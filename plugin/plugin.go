@@ -70,6 +70,9 @@ type settings struct {
 	Keep     []string // the old plugin's keep setting: kept as read, never a filter (every message is told to her; her channel layer decides what she answers)
 	NCT      []byte   // the account's NCT salt (cstoken), when the old store had one
 	Owner    string   // the account's first name, as its own messages carry it: her one word in a group (her channel layer's names)
+	// OwnerName: the account's whole name, as its own messages carry it: the name her messages carry (her channel
+	// layer's account), whoever stands in for her
+	OwnerName string
 }
 
 // Plugin is its state: bounded (caches cleared past their size, buffers made once).
@@ -198,6 +201,7 @@ func (p *Plugin) load() error {
 		Mapped: c.Get("mapped").Str() == "true", Migrated: c.Get("migrated").Str() == "true"}
 	s.NCT = c.Get("nct").Bytes()
 	s.Owner = c.Get("owner").Str()
+	s.OwnerName = c.Get("owner_name").Str()
 	for _, k := range c.Get("keep").Vals {
 		s.Keep = append(s.Keep, k.Str())
 	}
@@ -230,6 +234,9 @@ func (p *Plugin) save() {
 	b = jbool(b, "migrated", s.Migrated)
 	if s.Owner != "" {
 		b = jfield(b, "owner", s.Owner)
+	}
+	if s.OwnerName != "" {
+		b = jfield(b, "owner_name", s.OwnerName)
 	}
 	if len(s.NCT) > 0 {
 		b = jbytes(b, "nct", s.NCT)

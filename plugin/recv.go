@@ -522,26 +522,45 @@ func (p *Plugin) msgLog(src source, encs []*Node, told int) {
 // addresses her in a group (her channel layer's names): the maintainer, 2026-12-09: she answers only the name of the
 // account she is on ("Mara" on his number, as his secretary; "Nina" on hers), never a fixed "nina", so two Ninas in
 // one group do not both answer.
+// The whole name is the account's own on WhatsApp ("Nina Pero TM"): the name her messages there carry, whoever stands
+// in for her (the user, 2026-12-18: a persona never renames the account).
 func (p *Plugin) learnOwner(notify string) {
-	first := strings.TrimSpace(notify)
+	full := strings.TrimSpace(notify)
+	first := full
 	if i := strings.IndexFunc(first, unicode.IsSpace); i > 0 {
 		first = first[:i]
 	}
-	if len(first) < 2 || first == p.set.Owner {
+	if len(first) < 2 || first == p.set.Owner && full == p.set.OwnerName {
 		return
 	}
-	p.set.Owner = first
+	p.set.Owner, p.set.OwnerName = first, full
 	p.save()
 	p.tellNames()
 }
 
-// tellNames: the account's name, her channel layer's word for her in a group (sent at each connect too).
+// accountName: the account's own name: as its own messages carry it, else as linking gave it ("" neither yet).
+func (p *Plugin) accountName() string {
+	if p.set.OwnerName != "" {
+		return p.set.OwnerName
+	}
+	return p.set.PushName
+}
+
+// tellNames: the account's first name, her channel layer's word for her in a group, and its whole name, the one her
+// messages carry (sent at each connect too).
 func (p *Plugin) tellNames() {
-	if p.set.Owner == "" {
+	name := p.accountName()
+	if p.set.Owner == "" && name == "" {
 		return
 	}
 	b := append([]byte(nil), `{"channel":"whatsapp"`...)
-	b = append(jfield(b, "names", p.set.Owner), '}')
+	if p.set.Owner != "" {
+		b = jfield(b, "names", p.set.Owner)
+	}
+	if name != "" {
+		b = jfield(b, "account", name)
+	}
+	b = append(b, '}')
 	if err := p.H.Tell("chat_set", b); err != nil {
 		p.log("the account's name not given to her: " + err.Error())
 	}
