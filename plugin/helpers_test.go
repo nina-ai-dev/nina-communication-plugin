@@ -97,3 +97,25 @@ func TestItsSmallParts(t *testing.T) {
 		t.Error("clip cuts a rune")
 	}
 }
+
+// TestItsAccountsName: the name her messages carry: the whole name its own messages gave, else linking's, else the
+// first name learnt before the whole one was kept (a device upgraded with no push name: lib on 165, 2026-12-18);
+// none: "" (CONTROL: never a guess).
+func TestItsAccountsName(t *testing.T) {
+	p := &Plugin{}
+	if got := p.accountName(); got != "" {
+		t.Errorf("nothing known: %q", got)
+	}
+	p.set.Owner = "Vlad"
+	if got := p.accountName(); got != "Vlad" {
+		t.Errorf("only the first name: %q", got)
+	}
+	p.set.PushName = "Vlad N"
+	if got := p.accountName(); got != "Vlad N" {
+		t.Errorf("linking's name: %q", got)
+	}
+	p.set.OwnerName = "Vlad Noviy"
+	if got := p.accountName(); got != "Vlad Noviy" {
+		t.Errorf("its own messages' name: %q", got)
+	}
+}

@@ -539,12 +539,17 @@ func (p *Plugin) learnOwner(notify string) {
 	p.tellNames()
 }
 
-// accountName: the account's own name: as its own messages carry it, else as linking gave it ("" neither yet).
+// accountName: the account's own name: as its own messages carry it, else as linking gave it, else its first name
+// as learnt before the whole one was kept (a device linked or upgraded before 1a837c0: lib on 165, 2026-12-18, no
+// push name, "Vlad" known); "" none yet.
 func (p *Plugin) accountName() string {
-	if p.set.OwnerName != "" {
+	switch {
+	case p.set.OwnerName != "":
 		return p.set.OwnerName
+	case p.set.PushName != "":
+		return p.set.PushName
 	}
-	return p.set.PushName
+	return p.set.Owner
 }
 
 // setOwner keeps the person's own number as they gave it (digits, its country code first; spaces, dashes, brackets
